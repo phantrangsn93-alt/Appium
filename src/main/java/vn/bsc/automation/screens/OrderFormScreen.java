@@ -193,19 +193,19 @@ public class OrderFormScreen extends BaseScreen {
         return Optional.empty();
     }
 
+    /**
+     * Side of the submit button. Reads the screen once; when the button is below the fold, scrolls DOWN in small
+     * steps (max 3) until MUA or BÁN shows - never searches for the other side's button through the whole form.
+     * The form stays where the button is (the caller taps it next).
+     */
     public Side currentSide() {
         hideKeyboard();
-        try {
-            if (isVisibleWithScroll(buyButton)) {
-                return Side.BUY;
-            }
-            if (isVisible(sellButton, Duration.ofSeconds(2))) {
-                return Side.SELL;
-            }
-            throw new AssertionError("Neither MUA nor BÁN button is visible");
-        } finally {
-            scrollToTop(); // never leave the form scrolled (next steps need the top of the form)
+        Optional<Side> side = submitSideOnScreen();
+        for (int i = 0; i < 3 && side.isEmpty(); i++) {
+            GestureUtils.scrollBy(0.4);
+            side = submitSideOnScreen();
         }
+        return side.orElseThrow(() -> new AssertionError("Neither MUA nor BÁN button is visible"));
     }
 
     /** Scrolls back until the Mua/Bán tabs are visible. */
@@ -786,8 +786,7 @@ public class OrderFormScreen extends BaseScreen {
         if (!AppConfig.orderSubmitEnabled()) {
             throw new IllegalStateException("SAFETY GUARD: real orders are disabled. Run with -Dorder.submit.enabled=true");
         }
-        By submit = currentSide() == Side.BUY ? buyButton : sellButton;
-        scrollTo(submit);
+        By submit = currentSide() == Side.BUY ? buyButton : sellButton; // leaves the button on screen
         tap(submit);
         if (conditional) {
             WaitUtils.pause(Duration.ofMillis(800));

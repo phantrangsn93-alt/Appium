@@ -10,8 +10,12 @@ import java.util.Map;
  */
 public final class TransactionLog {
 
-    /** @param receiver receiving sub-account ("MR90 BSC ĐB - 0101098819"), null when not an internal transfer */
-    public record Entry(MenuTransactionCase c, String receiver) {
+    /**
+     * @param receiver receiving sub-account ("MR90 BSC ĐB - 0101098819"), null when not an internal transfer
+     * @param sender   sub-account the transaction was made from (as shown on the form), null when unknown
+     * @param symbol   symbol of a stock transfer, null for money transactions
+     */
+    public record Entry(MenuTransactionCase c, String receiver, String sender, String symbol) {
     }
 
     private static final Map<String, Entry> DONE = Collections.synchronizedMap(new LinkedHashMap<>());
@@ -19,8 +23,8 @@ public final class TransactionLog {
     private TransactionLog() {
     }
 
-    public static void succeeded(MenuTransactionCase c, String receiver) {
-        DONE.put(c.id(), new Entry(c, receiver));
+    public static void succeeded(MenuTransactionCase c, String receiver, String sender, String symbol) {
+        DONE.put(c.id(), new Entry(c, receiver, sender, symbol));
     }
 
     public static Map<String, Entry> all() {

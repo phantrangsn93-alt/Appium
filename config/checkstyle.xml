@@ -1,0 +1,29 @@
+<?xml version="1.0"?>
+<!DOCTYPE module PUBLIC "-//Checkstyle//DTD Checkstyle Configuration 1.3//EN" "https://checkstyle.org/dtds/configuration_1_3.dtd">
+<!-- Project conventions (kept small on purpose): imports clean, no fixed sleeps, no stdout, readable line length. -->
+<module name="Checker">
+    <property name="charset" value="UTF-8"/>
+    <property name="severity" value="error"/>
+    <module name="LineLength">
+        <property name="max" value="160"/>
+        <property name="ignorePattern" value="^\s*(\*|//|@Description|import)"/>
+    </module>
+    <module name="RegexpSingleline">
+        <property name="format" value="Thread\.sleep\("/>
+        <property name="message" value="Thread.sleep is forbidden: use WaitUtils.condition (or WaitUtils.pause with a reason)"/>
+    </module>
+    <module name="RegexpSingleline">
+        <property name="format" value="System\.(out|err)\.print"/>
+        <property name="message" value="Use the SLF4J logger / Allure, not System.out"/>
+    </module>
+    <module name="TreeWalker">
+        <module name="AvoidStarImport"/>
+        <module name="RedundantImport"/>
+        <module name="UnusedImports"/>
+        <module name="IllegalImport"/>
+        <module name="EmptyStatement"/>
+        <module name="EqualsHashCode"/>
+        <module name="NeedBraces"/>
+        <module name="OneStatementPerLine"/>
+    </module>
+</module>

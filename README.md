@@ -54,13 +54,18 @@ adb devices            # thiết bị phải ở trạng thái "device"
 mvn test                                        # Thị trường – Bảng giá (suites/testng-market.xml, chỉ đọc)
 mvn test -Dsuite=testng-transaction.xml         # Giao dịch: đăng nhập → lệnh → sửa/huỷ → lệnh ĐK/TP-SL → Menu → kiểm tra sau GD
 mvn test -Dsuite=testng-orders.xml              # Chỉ đặt / sửa / huỷ lệnh (-Dorders.include=EX02_LO -Dactions.include=none)
-mvn test -Dsuite=testng-menu-tx.xml             # Chỉ giao dịch tiền / chứng khoán trong Menu
+mvn test -Dsuite=testng-menu-tx.xml -Dorder.submit.enabled=true  # Giao dịch Menu THẬT + màn giao dịch cần điều kiện
 mvn test -Dsuite=testng-cleanup.xml             # Công cụ huỷ các lệnh do test tạo còn treo
-mvn test -Dsuite=testng-unit.xml                # Unit test framework (không cần thiết bị)
+mvn test -Dsuite=testng-unit.xml                # Unit test framework + quy tắc giao dịch (không cần thiết bị)
+mvn checkstyle:check                            # Quy ước code (cũng chạy tự động ở mỗi lần build)
 mvn test -Denv=prod -Dplatform.name=iOS ...     # Ghi đè cấu hình / chạy trên iPhone (xem mục iOS)
 ./run-both.sh testng-market.xml                 # Android + iOS song song
 mvn allure:serve                                # Xem báo cáo Allure
+node tools/report/compare-devices.js --ios <allure-results> --android <allure-results>   # báo cáo iOS | Android kèm ảnh
 ```
+
+* Listener (ảnh / page source / video khi lỗi, log PASS/FAIL, retry) được đăng ký cho **mọi** cách chạy qua
+  `src/test/resources/META-INF/services/org.testng.ITestNGListener` - kể cả `-Dtest=...`; suite không khai báo lại.
 
 * `LoginTest` cần `.env`; nếu thiếu, suite đăng nhập được **skip** (không đăng xuất được thì không chạy).
 * Các suite sau đăng nhập dùng `LoginFlow.ensureLoggedIn()`: nếu app đã đăng nhập thì dùng luôn,
@@ -80,19 +85,30 @@ tools/testcases         sinh "docs/testcases/Kịch bản kiểm thử tự đ�
 ```
 src/main/java/vn/bsc/automation
 ├── core
-│   ├── config      ConfigReader (properties + .env + -D), AppConfig
-│   ├── driver      AppiumServerManager, CapabilityBuilder, DriverFactory, DriverManager (ThreadLocal)
-│   ├── base        BaseScreen (wait, tap, đọc text, retry stale)
-│   └── utils       Locators, WaitUtils, GestureUtils (W3C), UiNode (snapshot), NumberUtils, AllureUtils
-├── screens         Page Object cho từng màn hình + components (BottomNavBar, AppHeader, AlertDialog)
-├── flows           LoginFlow (ensureLoggedIn/out, logout), Navigator
-└── data            Model (IndexCard, StockRow, SelectedStock), TestDataReader (JSON)
+│   ├── config      ConfigReader (properties + .env + -D), AppConfig, Platform (Android / iOS)
+│   ├── driver      CapabilityBuilder, DriverFactory, DriverManager (ThreadLocal), DevicePool, DeviceActions
+│   ├── base        BaseScreen (chờ, chạm, đọc text, shows / screenLines / hasLine, bằng chứng khi lỗi)
+│   └── utils       Locators (mọi dạng Unicode), WaitUtils, GestureUtils (W3C), UiNode (snapshot), ManualInput
+├── screens         Page Object từng màn (MarketScreen, PriceBoardScreen, OrderFormScreen, OrderBookScreen,
+│                   TransactionFormScreen, MenuScreen, MenuTargetScreen, AssetScreen, HeatmapScreen,
+│                   MarketListScreen, HotlineScreen, NetworkScreen, FundCertificateScreen ...)
+│   └── components  BottomNavBar, AppHeader, AlertDialog, ActionSheet, OrderConfirmDialog, DatePicker,
+│                   ContentInspector, ExternalBrowser (hộp "Mở bằng" + Chrome)
+├── flows           LoginFlow, Navigator, OrderFlow, OrderResultReader
+└── data            OrderCase, OrderSpec, MenuTransactionCase, MenuTransactionRules (quy tắc giao dịch),
+                    TransactionLog, TestDataReader
 src/test/java/vn/bsc/automation
-├── base            BaseTest (vòng đời driver), LoggedInBaseTest
-├── listeners       TestListener (screenshot/page source/video khi fail), RetryAnalyzer, RetryTransformer
-└── tests           login / navigation / priceboard / order / search
-src/test/resources/testdata   login.json, order.json, search.json
+├── base            BaseTest (vòng đời driver, chặn an toàn iOS), LoggedInBaseTest, MenuSequenceBaseTest
+├── listeners       TestListener, RetryAnalyzer, RetryTransformer
+├── tests           login / navigation / market / priceboard / search / order / excel / menu / tools
+└── unit            unit test không cần thiết bị (Locators, dữ liệu lệnh, sổ lệnh, thông báo, quy tắc giao dịch)
+src/test/resources/testdata   orders.csv, order_actions.csv, menu_transactions*.csv, account_screens.json,
+                              menu_screens.json, market_data.json, search.json, login.json
+config/checkstyle.xml         quy ước code (import sạch, cấm Thread.sleep / System.out, độ dài dòng)
 ```
+
+Nguyên tắc: **test chỉ gọi Page Object / flow** (không đọc page source, không chạm toạ độ); nhãn và kỳ vọng nằm
+trong `testdata/`; chờ bằng điều kiện (`WaitUtils.condition`), `WaitUtils.pause` chỉ khi app không có tín hiệu.
 
 ## 5. Danh sách test case
 
@@ -109,6 +125,12 @@ src/test/resources/testdata   login.json, order.json, search.json
 | TC_ORD_01..08 | Form đặt lệnh: mặc định, Mua/Bán, chọn mã + Trần>TC>Sàn, bước KL/giá, validate KL=0, safety guard | smoke/regression |
 | TC_INFO_01..03 | Sổ lệnh / Danh mục / Tài sản (chỉ đọc) | regression |
 | TC_SEARCH_01..02 | Nhóm tìm kiếm, tìm theo mã | smoke/regression |
+| TC_MK_01..07 | Thị trường: dữ liệu từng tab / sàn, chức năng nổi bật, chỉ số, bản đồ nhiệt, Tin tức / Phân tích / Lịch sự kiện | regression |
+| TC_PB_04..05 | Bảng giá: mọi bộ chọn / lựa chọn có dữ liệu, bảng giá chi tiết (Trần ≥ TC ≥ Sàn) | regression |
+| TX01..TX10 | Giao dịch Menu THẬT (chuyển tiền, phái sinh, CCP, phong / giải toả BIDV, chuyển CK) - xem mục 8b | real-transaction |
+| TX09, TX11..14 | Cho vay, quyền mua, CW IPO, voucher, xác nhận lệnh online: kiểm tra màn (`MenuScreenCheckTest`) | readonly |
+| TC_ACC / TC_UTIL / TC_SET | Quản lý tài khoản, Tiện ích, Cài đặt: đủ trường / cột / dữ liệu (`AccountInfoTest`) | readonly |
+| TC_ACC_08, TC_INFO_01, TC_HELP_01..05, TC_FEEDBACK_01, TC_MTRADER_01, TC_CCQ_01 | Tài sản, phiên bản, Tổng đài (không bấm số), trang web Hỗ trợ / Ý kiến / Mtrader mở bằng Chrome, Mạng lưới, Chứng chỉ quỹ (`MenuOtherItemsTest`) | readonly |
 
 ## 6. Ghi chú kỹ thuật (Flutter)
 
@@ -172,12 +194,43 @@ An toàn khi đặt lệnh thật:
 * Test validate (KL = 0) **luôn** từ chối bấm MUA/BÁN khi KL > 0, bất kể cờ trên.
 * **Huỷ tất cả** chỉ thực hiện khi mọi lệnh chờ đều do test tạo; có lệnh khác → dừng an toàn, không huỷ.
 * Cuối class, mọi lệnh do test tạo còn chờ sẽ được tự huỷ (safety net).
-* Màn xác nhận/PIN và dòng lệnh trong Sổ lệnh chưa khảo sát được (hệ thống đang batch): mỗi bước tự đính kèm
-  screenshot + page source vào báo cáo để hoàn thiện locator sau lần chạy thật đầu tiên.
+* Form được đối chiếu trước khi gửi (Mua/Bán, tiểu khoản, mã, KL, giá); màn xác nhận phải hiện đúng mã + KL trước PIN.
+* Sổ lệnh là nguồn đối chiếu: chỉ coi là đặt / sửa / huỷ được khi dòng lệnh xuất hiện đúng trạng thái.
+
+## 8b. Giao dịch Menu (`MenuTransactionTest`, `testdata/menu_transactions_prod.csv`)
+
+Production: chỉ 10.000đ / 1 CP mỗi giao dịch (chủ tài khoản cho phép). Mỗi case:
+1. Chọn tiểu khoản (phong / giải toả BIDV: tiểu khoản **Thường**; chuyển CK: mã **đang có** trong tiểu khoản chuyển).
+2. Đọc **số dư trên form** (nhãn khác nhau theo form: `TransactionFormScreen.BALANCE_LABELS`). Không đọc được → **không gửi**.
+3. Gửi; người kiểm thử nhập OTP khi log hiện "CẦN THAO TÁC" (tool chỉ chạy tiếp khi app hiện kết quả).
+4. Kết luận theo `MenuTransactionRules` (có unit test):
+
+| Trường hợp | Kỳ vọng |
+|---|---|
+| Nộp ký quỹ CCP dưới `menu.tx.ccp.min` (500.000) | App báo "Số tiền phải lớn hơn số tiền phí và VAT" → PASS |
+| Chuyển tiền từ `menu.tx.transfer.cutoff` (19:00) | App báo "Ngoài giờ giao dịch" → PASS |
+| Số tiền > số dư khả dụng | App báo không đủ tiền / vượt mức tối đa → PASS |
+| Còn lại | Thành công, mở lại form: số dư giảm **đúng** số tiền (nội bộ) / **ít nhất** số tiền (có phí) |
+
+`PostTransactionCheckTest` (chạy sau) đối chiếu sao kê / lịch sử với các giao dịch đã thành công (`TransactionLog`) -
+hai class này **phụ thuộc thứ tự** trong suite giao dịch.
+
+## 8c. iPhone (XCUITest)
+
+* WebDriverAgent ký bằng Apple ID (Personal Team) - build vào thư mục bền `~/.cache/bsc-wda-dd`:
+  `xcodebuild build-for-testing -project WebDriverAgent.xcodeproj -scheme WebDriverAgentRunner -destination 'id=<udid>'
+  -allowProvisioningUpdates DEVELOPMENT_TEAM=<team> PRODUCT_BUNDLE_IDENTIFIER=vn.bsc.qa.WebDriverAgentRunner -derivedDataPath ~/.cache/bsc-wda-dd`
+  (trong `~/.appium/node_modules/appium-xcuitest-driver/node_modules/appium-webdriveragent`). Profile miễn phí hết hạn
+  sau 7 ngày → đăng nhập lại Xcode > Settings > Accounts, build lại, "Tin cậy" trên iPhone.
+* Chạy: `-Dplatform.name=iOS -Dios.use.prebuilt.wda=true -Dios.derived.data.path=$HOME/.cache/bsc-wda-dd -Dios.wda.bundle.id=vn.bsc.qa.WebDriverAgentRunner`.
+* Popup hệ thống (Face ID, quyền) được tự đóng; nếu màn hệ thống che app (hộp nhập mật mã iPhone) test **dừng an toàn**
+  và chờ người kiểm thử. Nên tắt đăng nhập bằng Face ID trong app khi chạy tự động.
 
 ## 9. Tối ưu thời gian chạy
 
-* **Một Appium session cho mỗi class**, giữ trạng thái đăng nhập (`noReset`), không cài lại app.
+* **Một Appium session dùng chung cho cả suite** (`session.shared=true`, kiểm tra sống trước khi dùng lại), giữ đăng nhập (`noReset`).
+* Mỗi màn chỉ mở **một lần** cho mọi lựa chọn của nó (bản đồ nhiệt / sàn, tab Tin tức, chip Bảng giá); cuộn / vuốt dừng
+  ngay khi nội dung không còn thay đổi.
 * Explicit wait + polling 300 ms, không `sleep`; đọc nhiều giá trị bằng 1 snapshot page source.
 * **Chạy song song nhiều thiết bị** – `DevicePool` + `-Ddevices=dabfffa4:8200,emulator-5554:8201` (thêm
   `parallel="classes"` vào suite): mỗi class mượn 1 thiết bị rảnh. `LoginTest` (đăng xuất) và `ExcelOrderTest`
@@ -197,8 +250,10 @@ An toàn khi đặt lệnh thật:
 | 7 | Mua từ chi tiết mã: form Đặt lệnh hiện Trần/TC/Sàn khác chi tiết mã (TLD 8.66/8.10/7.54 vs 8.45/7.90/7.35) và tự đổi tiểu khoản | Chi tiết xem docs/locators-app.md §10 |
 | 8 | Thông báo còn biến mẫu `[Customer name]` chưa thay | |
 
-Kiểm chứng trên thiết bị (Mi MIX 2S, 05/11/2026): dry-run 19/19 dòng orders.csv (HOSE/HNX/UPCOM, ATO/ATC/MTL/MOK/MAK/PLO,
-Market UPCOM, lô lẻ 3 sàn, Bán, phái sinh) PASS; OrderFormTest 10/10; unit test 5/5.
-**Chưa kiểm chứng** (cần chạy lệnh thật trong giờ giao dịch, có người gõ PIN): màn xác nhận/PIN, thông báo thành công,
-dòng lệnh trong Sổ lệnh, Sửa/Huỷ/Huỷ tất cả.
+| 9 | Chứng chỉ quỹ: cả 3 loại quỹ "0 quỹ - Không tìm thấy chứng chỉ quỹ phù hợp" (25/11/2026 tối) | Kiểm tra lại trong giờ; có thể do bộ lọc khẩu vị |
+| 10 | 22h50: Sao kê CK / Đăng ký dịch vụ báo "Không tìm thấy thông tin tiểu khoản / tài khoản" (mất khi chạy lại) | Có thể do xử lý cuối ngày |
+| 11 | Nút "+" Chỉ số thị trường, icon bảng giá chi tiết, nút "←" màn Đồ thị (iOS) không có nhãn accessibility | Test phải định vị gần đúng; đề xuất gắn Semantics label |
+
+Kiểm chứng trên thiết bị: đặt / sửa / huỷ lệnh thật (iOS + Android, production); Thị trường / Bảng giá và các màn
+Menu chỉ đọc trên Android. Giao dịch Menu theo quy tắc mục 8b: cần chạy thật trong giờ giao dịch.
 

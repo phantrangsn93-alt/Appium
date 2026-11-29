@@ -25,6 +25,7 @@ public final class OrderRegistry {
 
     private static final Map<String, PlacedOrder> ORDERS = new ConcurrentHashMap<>();
     private static final Map<String, Boolean> CLOSED = new ConcurrentHashMap<>();
+    private static final Map<String, Boolean> MODIFIED = new ConcurrentHashMap<>();
 
     private OrderRegistry() {
     }
@@ -32,10 +33,24 @@ public final class OrderRegistry {
     public static void register(PlacedOrder o) {
         ORDERS.put(o.source().id(), o);
         CLOSED.remove(o.source().id());
+        MODIFIED.remove(o.source().id());
     }
 
     public static Optional<PlacedOrder> get(String id) {
         return Optional.ofNullable(ORDERS.get(id));
+    }
+
+    /** Marks an order as modified ("Sửa lệnh" succeeded: the original row turns "Đã sửa"). */
+    public static void markModified(String id) {
+        MODIFIED.put(id, true);
+    }
+
+    public static boolean isModified(String id) {
+        return MODIFIED.containsKey(id);
+    }
+
+    public static boolean isClosed(String id) {
+        return CLOSED.containsKey(id);
     }
 
     /** Marks an order as cancelled (no longer pending). */

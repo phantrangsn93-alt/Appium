@@ -314,23 +314,42 @@ def readonly_sections():
          'Hiển thị Giá trị tài sản ròng, Trạng thái tiểu khoản; kỳ 1M/3M/6M/1Y/YTD; Tiền tại BSC, Phải thu, Chứng khoán, Phải trả',
          '"Thặng dư ký quỹ" chỉ kiểm tra khi đang ở tiểu khoản margin (MR...)'),
     ]
-    sr = [('TC_SEARCH_01', 'Tìm kiếm', 'Có 3 nhóm Chứng khoán / Tin tức / Chức năng',
-           steps(LOGIN[3:], 'Chạm Tìm kiếm'), 'Hiển thị 3 nhóm Chứng khoán / Tin tức / Chức năng', '')]
-    for s in [('BSI', 'BSI', 'Chứng khoán BIDV'), ('AAA', 'AAA', 'An Phát')]:
-        sr.append(('TC_SEARCH_02', 'Tìm kiếm', f'Tìm mã {s[0]}',
-                   steps(LOGIN[3:], 'Chạm Tìm kiếm', f'Nhập "{s[0]}"'),
-                   f'Kết quả có mã {s[1]}, tên công ty chứa "{s[2]}"', 'search.json'))
-    for s in DATA['search']:
-        sr.append(('TC_SEARCH_03', 'Tìm kiếm', f'Nhóm {s["category"]}: tìm "{s["keyword"]}"',
-                   steps(LOGIN[3:], 'Chạm Tìm kiếm', f'Chọn nhóm {s["category"]}', f'Nhập "{s["keyword"]}"'),
-                   f'Có ít nhất 1 kết quả; có kết quả chứa "{s["expectContains"]}"', 'Không có kết quả => KHÔNG ĐẠT'))
+    sd = json.load(open(os.path.join(TD, 'search.json'), encoding='utf-8'))
+    st, fn = sd['stock'], sd['function']
+    sr = [('TC_SEARCH_01', 'Tìm kiếm', f"Tìm mã {st['keyword']}: Chứng khoán và Tin tức",
+           steps(LOGIN[3:], 'Chạm Tìm kiếm', f"Nhóm Chứng khoán: nhập \"{st['keyword']}\"", 'Chạm nhóm Tin tức'),
+           f"Chứng khoán: có mã {st['symbol']}, tên công ty chứa \"{st['companyContains']}\"; Tin tức: có kết quả", 'search.json'),
+          ('TC_SEARCH_02', 'Tìm kiếm', f"Tìm chức năng \"{fn['keyword']}\" và mở",
+           steps(LOGIN[3:], 'Chạm Tìm kiếm', f"Nhóm Chức năng: nhập \"{fn['keyword']}\"", f"Chạm kết quả \"{fn['open']}\""),
+           f"Có kết quả: {', '.join(fn['results'])}; bấm \"{fn['open']}\" mở thẳng màn \"{fn['opensTitle']}\" (có \"{fn['opensField']}\")",
+           'Quay lại, không giao dịch')]
     yield 'Tìm kiếm', sr
+    sdd = json.load(open(os.path.join(TD, 'stock_detail.json'), encoding='utf-8'))
+    sym = sdd['symbol']
+    open_steps = (LOGIN[3:], 'Chạm Tìm kiếm', f'Nhập mã {sym}', f'Chạm kết quả {sym}')
+    cp = sdd['companyPage']
     yield 'Chi tiết mã', [
-        ('TC_STOCK_01', 'Chi tiết mã', 'Header, đủ tab, Trần > Tham chiếu > Sàn',
-         steps(LOGIN[3:], 'Chạm Tìm kiếm, nhập mã AAA', 'Chạm kết quả AAA'),
-         'Mở chi tiết mã: header, các tab; giá Trần > Tham chiếu > Sàn', ''),
-        ('TC_STOCK_02', 'Chi tiết mã', 'Nút Mua mở form đặt lệnh với mã đã chọn',
-         steps(LOGIN[3:], 'Mở chi tiết mã AAA', 'Chạm Mua'), 'Mở form Đặt lệnh, mã CK = AAA', 'Không gửi lệnh'),
+        ('TC_STOCK_01', 'Chi tiết mã – Tổng quan', 'Tổng quan hiển thị đủ thông tin',
+         steps(*open_steps),
+         f"Tiêu đề: {sym} | {sdd['exchange']} | tên công ty (chứa \"{sdd['companyContains']}\"), giá hiện tại; đồ thị giá trong "
+         f"ngày có dữ liệu; đủ tab: {', '.join(sdd['tabs'])}; bảng giá có số ở: {', '.join(sdd['priceLabels'])}; "
+         f"Trần > Tham chiếu > Sàn; nút Mua / Bán; sổ lệnh: {', '.join(sdd['orderBook'])}; {', '.join(sdd['matchTabs'])}; "
+         f"mục {', '.join(sdd['overviewSections'])} (Xem thêm)", 'stock_detail.json'),
+        ('TC_STOCK_02', 'Chi tiết mã – Đồ thị kỹ thuật', 'Mở đồ thị kỹ thuật',
+         steps(*open_steps, 'Chạm biểu tượng phóng to ở góc phải đồ thị giá', 'Chạm "←" để quay lại'),
+         f"Mở đồ thị kỹ thuật toàn màn hình: đúng mã {sym}, khung 1D, đồ thị nến có dữ liệu, khung Volume; quay lại màn Chi tiết mã",
+         'Biểu tượng phóng to không có nhãn accessibility'),
+        ('TC_STOCK_03', 'Chi tiết mã – Các tab', 'Các tab có dữ liệu',
+         steps(*open_steps, 'Chạm lần lượt tab Lịch sử, Tin tức, Phân tích, Lịch sự kiện'),
+         'Lịch sử (ngày, giá, thay đổi, KL, GT), Tin tức, Lịch sự kiện có dữ liệu; Phân tích có dữ liệu hoặc hiện "Không có dữ liệu" '
+         '(mã có thể chưa có báo cáo)', ''),
+        ('TC_STOCK_04', 'Chi tiết mã – Thông tin doanh nghiệp', 'Trang Chi tiết mã chứng khoán (bsc.com.vn)',
+         steps(*open_steps, f'Chạm biểu tượng (i) cạnh "{sym} | {sdd["exchange"]}"', 'Cuộn xem toàn trang', 'Chạm Xong / quay lại'),
+         f"Mở trang \"{cp['title']}\"; có các mục: {', '.join(cp['sections'])}; các trường: {', '.join(cp['fields'])}; "
+         f"phân tích kỹ thuật có thang: {' / '.join(cp['technicalGauge'])}; quay lại màn Chi tiết mã",
+         'Biểu tượng (i) không có nhãn accessibility'),
+        ('TC_STOCK_05', 'Chi tiết mã – Mua', 'Nút Mua mở form đặt lệnh với mã đã chọn',
+         steps(*open_steps, 'Chạm Mua'), f'Mở form Đặt lệnh, mã CK = {sym}', 'Không gửi lệnh'),
     ]
     acc = []
     for sc in ACCOUNT['screens']:
@@ -363,6 +382,18 @@ TYPE_NAME = {'LO': 'LO', 'ODDLOT': 'LO lô lẻ', 'ATO': 'ATO', 'ATC': 'ATC', 'M
 COND = {'STOP_LIMIT', 'TRAILING_STOP', 'OCO', 'TPSL'}
 
 
+MARKET_SESSION_RULE = {
+    'ATO': 'trong phiên ATO → "Đã gửi"; trước phiên ATO → "Chờ gửi"; phiên khác → báo "Phiên không hợp lệ"; '
+           'sau giờ đóng cửa: chỉ đặt được khi batch cuối ngày xong và hệ thống mở cửa lại ("Chờ gửi"), trước đó app báo đang xử lý cuối ngày',
+    'MTL': 'chỉ đặt được trong phiên liên tục (LO) → "Đã gửi"; phiên khác → báo "Phiên không hợp lệ"',
+    'MOK': 'chỉ đặt được trong phiên liên tục (LO) → "Đã gửi"; phiên khác → báo "Phiên không hợp lệ"',
+    'MAK': 'chỉ đặt được trong phiên liên tục (LO) → "Đã gửi"; phiên khác → báo "Phiên không hợp lệ"',
+    'ATC': 'đặt được trong mọi phiên → "Chờ gửi"; trong phiên ATC → "Đã gửi"; sau giờ đóng cửa: chỉ khi batch cuối ngày '
+           'xong và hệ thống mở cửa lại',
+    'PLO': 'chỉ đặt được sau phiên ATC (phiên PLO) → "Đã gửi"; phiên khác → báo "Phiên không hợp lệ"',
+}
+
+
 def order_row(r):
     side = 'Mua' if r['side'] == 'BUY' else 'Bán'
     gtc = r['validity'] == 'GTC'
@@ -391,19 +422,26 @@ def order_row(r):
     elif r['orderType'] in ('ATO', 'ATC', 'MTL', 'MOK', 'MAK', 'PLO', 'MARKET'):
         proc.append(f"Chọn Market → {r['orderType']}")
     else:
-        proc.append(f"Chọn Limit, Giá = {r['price']}")
+        base = {'FLOOR': 'giá Sàn (mua: không khớp)', 'CEIL': 'giá Trần (bán: không khớp)', 'REF': 'giá Tham chiếu'}
+        proc.append(f"Chọn Limit, Giá = {base.get(r['price'], r['price'])}")
     proc.append(f"Khối lượng = {r['quantity']}" + (', hiệu lực Nhiều ngày' if gtc else ''))
     proc.append(f"Chạm {side.upper()} → nhập PIN/OTP (nếu hỏi) → Xác nhận")
     if cond_book:
         exp = (f'Thông báo "Đặt {side.lower()} {r["symbol"]} KL {r["quantity"]} thành công"; Sổ lệnh tab Điều kiện sinh lệnh '
                f'{typ} với trạng thái "Chờ kích hoạt"; Sức mua (lệnh mua) / KL khả dụng (lệnh bán) KHÔNG ĐỔI')
+    elif r['orderType'] in MARKET_SESSION_RULE:
+        exp = (f'Theo phiên đặt lệnh (MarketOrderSessionRules): {MARKET_SESSION_RULE[r["orderType"]]}. Thành công: thông báo '
+               f'"Đặt {side.lower()} {r["symbol"]} … thành công", Sổ lệnh có lệnh đúng thông tin với trạng thái nêu trên')
     else:
-        bal = 'Sức mua giảm sau khi đặt' if r['side'] == 'BUY' else 'KL khả dụng (số dư CK) giảm đúng KL đặt bán'
+        bal = ('Sức mua giảm sau khi đặt' if r['side'] == 'BUY'
+               else f"Giao dịch → Danh mục: KL khả dụng của mã giảm đúng {r['quantity']} CP so với trước khi đặt")
         exp = (f'Thông báo "Đặt {side.lower()} {r["symbol"]} … thành công"; Sổ lệnh sinh lệnh đúng thông tin với trạng thái '
                f'"Đã gửi" (đặt trong phiên) / "Chờ gửi" (đặt ngoài phiên); {bal}')
     oos = {'REJECT': 'Ngoài phiên: hệ thống từ chối (báo lỗi / khoá Xác nhận) => ĐẠT',
            'ACCEPT': 'Ngoài phiên (hệ thống đã mở cửa): vẫn nhận lệnh, chờ vào phiên => ĐẠT',
            'ANY': ''}[r['outOfSession']]
+    if r['orderType'] in MARKET_SESSION_RULE:
+        oos = ''  # the session rule above replaces the outOfSession column
     note = '; '.join(x for x in [oos, 'Đang bật' if r['enabled'] == 'true' else 'TẮT (chưa đủ dữ liệu / số dư)',
                                  'Tự huỷ sau khi chạy'] if x)
     return (r['id'], f"Đặt lệnh – {typ}", f"{r['description']}", steps(*proc), exp, note)
@@ -419,16 +457,26 @@ def enum_labels(java_file):
 LABELS = {**enum_labels('MenuItem.java'), **enum_labels('SheetOption.java')}
 
 
+MENU_SCREENS = json.load(open(os.path.join(TD, 'menu_screens.json'), encoding='utf-8'))
+EXACT = {'CHUYEN_TIEN_NOI_BO', 'NOP_TIEN_PHAI_SINH', 'RUT_TIEN_PHAI_SINH', 'PHONG_TOA_TIEN', 'GIAI_TOA_TIEN'}
+
+
 def tx_expected(t):
-    base = 'Thông báo giao dịch thành công; không có "Lỗi hệ thống"'
-    if t['menuItem'] == 'CHUYEN_CHUNG_KHOAN':
-        return base + '; KL chứng khoán khả dụng của mã: tiểu khoản chuyển GIẢM, tiểu khoản nhận TĂNG đúng số CP'
+    """Expected output per MenuTransactionRules (owner rules 25/11/2026) + the balance check after success."""
+    stock = t['menuItem'] == 'CHUYEN_CHUNG_KHOAN'
+    what = '"Khối lượng có thể chuyển" của mã' if stock else 'số dư trên form'
+    rules = []
+    if t['option'] == 'NOP_KY_QUY_CCP':
+        rules.append('Số tiền < 500.000: app báo "Số tiền phải lớn hơn số tiền phí và VAT" → ĐẠT')
+    if t['menuItem'] == 'CHUYEN_TIEN':
+        rules.append('Từ 19:00: app báo "Ngoài giờ giao dịch" → ĐẠT')
+    rules.append(f'Số {"lượng" if stock else "tiền"} > {what}: app báo không đủ / vượt mức tối đa → ĐẠT')
+    moved = 'GIẢM ĐÚNG' if stock or t['option'] in EXACT else 'GIẢM ÍT NHẤT bằng (có thể kèm phí)'
+    ok = (f'Còn lại: thông báo thành công, không "Lỗi hệ thống"; mở lại form: {what} {moved} '
+          f'{"số CP" if stock else "số tiền"} giao dịch')
     if t['option'] == 'CHUYEN_TIEN_NOI_BO':
-        return (base + '; "Số tiền tối đa được chuyển" của tiểu khoản chuyển GIẢM đúng số tiền; '
-                'Sao kê tiền tiểu khoản nhận có phát sinh TĂNG đúng số tiền')
-    if t['amount']:
-        return base + '; tiền của tài khoản/tiểu khoản chuyển GIẢM tương ứng (ít nhất bằng số tiền, có thể kèm phí)'
-    return base
+        ok += '; Sao kê tiền tiểu khoản nhận có phát sinh TĂNG đúng số tiền'
+    return '\n'.join(['Trước khi gửi: đọc được ' + what + ' (không đọc được → không gửi, KHÔNG ĐẠT)'] + rules + [ok])
 
 
 def transaction_sections():
@@ -440,7 +488,8 @@ def transaction_sections():
          'Đăng nhập thành công, header hiển thị đúng tài khoản', 'Điều kiện tiên quyết cho các bước sau')]
     orders = read_csv('orders.csv')
     groups = {}
-    for r in [o for o in orders if o['orderType'] not in COND]:
+    in_cond = lambda o: o['orderType'] in COND or (o['orderType'] == 'LO' and o['validity'] == 'GTC')
+    for r in [o for o in orders if not in_cond(o)]:
         key = 'Phái sinh' if r['subAccount'] == 'PHAI_SINH' else f"Lệnh thường – {r['exchange']}"
         groups.setdefault(key, []).append(order_row(r))
     for k, rows in groups.items():
@@ -464,11 +513,12 @@ def transaction_sections():
         acts.append((a['id'], 'Sửa / Huỷ lệnh', a['description'], proc, exp,
                      'Chỉ trên lệnh do test tạo; Huỷ tất cả dừng an toàn (FAIL) nếu có lệnh khác của khách hàng'))
     yield 'Bước 3 – Sửa / Huỷ lệnh (lô chẵn, lô lẻ, phái sinh)', acts
-    yield 'Bước 4 – Đặt lệnh điều kiện (Stop Limit, Trailing Stop, OCO, TP/SL)', [order_row(r) for r in orders
-                                                                                    if r['orderType'] in COND]
+    yield 'Bước 4 – Đặt lệnh điều kiện (LO-GTC, Stop Limit, Trailing Stop, OCO, TP/SL)', [order_row(r) for r in orders
+                                                                                            if in_cond(r)]
     prod = {r['id']: r['amount'] for r in read_csv('menu_transactions_prod.csv')}
     tx = []
-    for t in read_csv('menu_transactions.csv'):
+    screen_ids = {c['id'] for c in MENU_SCREENS['screenChecks']}
+    for t in [r for r in read_csv('menu_transactions.csv') if r['id'] not in screen_ids]:
         what = LABELS.get(t['option'] or t['menuItem'], t['option'] or t['menuItem'])
         unit = 'CP' if t['menuItem'] == 'CHUYEN_CHUNG_KHOAN' else 'VND'
         amount = f"{int(t['amount']):,} {unit}" if t['amount'] else '—'
@@ -476,20 +526,43 @@ def transaction_sections():
         tx.append((t['id'], 'Giao dịch trong Menu', what,
                    steps('Chạm Menu (☰)', f"Mở {LABELS.get(t['menuItem'], t['menuItem'])}"
                          + (f" → {LABELS.get(t['option'], t['option'])}" if t['option'] else ''),
-                         'Chọn tiểu khoản chuyển / nhận (cấu hình menu.tx.from/to.subaccount, trống = mặc định của form); '
-                         'tài khoản thụ hưởng: chọn tài khoản đầu tiên',
+                         ('Chọn tiểu khoản Thường (menu.tx.bidv.subaccount)' if t['menuItem'] == 'PHONG_GIAI_TOA_TIEN_BIDV'
+                          else 'Chạm Mã CK → chọn mã đầu tiên trong danh sách mã ĐANG CÓ của tiểu khoản chuyển'
+                          if t['menuItem'] == 'CHUYEN_CHUNG_KHOAN'
+                          else 'Chọn tiểu khoản chuyển / nhận (menu.tx.from/to.subaccount, trống = mặc định của form); '
+                               'tài khoản thụ hưởng: chọn tài khoản đầu tiên'),
+                         'Đọc số dư / khối lượng có thể chuyển trên form',
                          f'Nhập số tiền / khối lượng = {amount} (Production: {prod_amt})',
                          'Chạm Xác nhận → Xác nhận thông tin → nhập OTP/PIN (nếu hỏi) → Xác nhận'),
                    tx_expected(t),
                    ('Đang bật' if t['enabled'] == 'true' else 'TẮT') + (f" – {t['note']}" if t['note'] else '')))
     yield 'Bước 5 – Giao dịch tiền / chứng khoán trong Menu', tx
+    cond = []
+    for c in MENU_SCREENS['screenChecks']:
+        tabs = f" (từng tab: {', '.join(c['tabs'])})" if c['tabs'] else ''
+        cond.append((c['id'], 'Giao dịch cần điều kiện', f"{LABELS.get(c['menuItem'], c['menuItem'])} – kiểm tra màn",
+                     steps('Chạm Menu (☰)', f"Mở {LABELS.get(c['menuItem'], c['menuItem'])}", 'Xem danh sách' + tabs),
+                     f"Màn có đủ: {', '.join(c['labels'])}. Danh sách trống → BỎ QUA với lý do: \"{c['emptyReason']}\"; "
+                     'có dữ liệu → BỎ QUA, yêu cầu khảo sát form đăng ký',
+                     'Chỉ xem - không bao giờ gửi giao dịch (MenuScreenCheckTest)'))
+    yield 'Bước 5b – Giao dịch cần điều kiện trên tài khoản (chỉ kiểm tra màn)', cond
     yield 'Bước 6 – Đối chiếu sau giao dịch', [
         ('TC_POST_01', 'Sổ lệnh', 'Không còn lệnh test đang chờ',
          steps('Chạm Giao dịch → Sổ lệnh', 'Xem tab Chờ và Điều kiện'),
          'Không còn lệnh nào do test tạo ở trạng thái Đã gửi/Chờ gửi/Chờ kích hoạt', 'Bảo đảm không có lệnh khớp ngoài ý muốn'),
         ('TC_POST_02', 'Lịch sử đặt lệnh', 'Lịch sử ghi nhận lệnh vừa đặt',
          steps('Chạm Menu → Quản lý tài khoản → Lịch sử đặt lệnh'),
-         'Có dòng cho từng lệnh thường vừa đặt (mã, M/B, KL) với trạng thái Đã sửa / Đã huỷ', ''),
+         'Có dòng cho từng lệnh thường vừa đặt (mã, M/B); lệnh đã sửa có trạng thái "Đã sửa", lệnh đã huỷ có trạng thái "Đã huỷ"', ''),
+        ('TC_POST_05', 'Lịch sử lệnh điều kiện', 'Lịch sử lệnh điều kiện ghi nhận lệnh vừa đặt',
+         steps('Chạm Menu → Quản lý tài khoản → Lịch sử lệnh điều kiện'),
+         'Có dòng cho từng lệnh điều kiện / LO-GTC / TP-SL vừa đặt (mã)', 'Chỉ khi có lệnh điều kiện được đặt'),
+        ('TC_POST_06', 'Sao kê tiền', 'Sao kê tiền có từng giao dịch tiền đã thực hiện',
+         steps('Chạm Menu → Quản lý tài khoản → Sao kê tiền', 'Chọn tiểu khoản đã thực hiện từng giao dịch'),
+         'Có dòng đúng số tiền cho từng giao dịch tiền thành công: chuyển tiền nội bộ / ra ngoài, nộp / rút phái sinh, nộp / rút CCP',
+         'Phong / giải toả BIDV không lên Sao kê tiền (BA 29/11/2026)'),
+        ('TC_POST_07', 'Sao kê chứng khoán', 'Sao kê chứng khoán có giao dịch chuyển chứng khoán',
+         steps('Chạm Menu → Quản lý tài khoản → Sao kê chứng khoán', 'Chọn tiểu khoản chuyển'),
+         'Có dòng chuyển chứng khoán của mã vừa chuyển (mã, khối lượng)', 'Chỉ khi chuyển chứng khoán thành công'),
         ('TC_POST_03', 'Sao kê tiền', 'Sao kê tiểu khoản chuyển ghi nhận chuyển tiền nội bộ',
          steps('Chạm Menu → Quản lý tài khoản → Sao kê tiền'),
          'Có dòng "Chuyển khoản nội bộ" giảm đúng số tiền của TX01; Đầu kỳ + tăng − giảm = Cuối kỳ', 'Chỉ khi TX01 thành công'),
@@ -499,9 +572,61 @@ def transaction_sections():
     ]
 
 
+def other_menu_rows():
+    m = MENU_SCREENS
+    rows = [
+        ('TC_ACC_08', 'Tài sản', 'Menu > Tài sản: đủ chỉ tiêu, đều có số',
+         steps('Chạm Menu (☰) → Quản lý tài khoản → Tài sản'),
+         'Mở tab Tài sản của màn Giao dịch; có số ở: ' + ', '.join(m['assetFigures']) + ' (Thặng dư ký quỹ: chỉ tiểu khoản margin)', ''),
+        ('TC_INFO_01', 'Thông tin phần mềm', 'Hiện phiên bản ứng dụng',
+         steps('Chạm Menu (☰) → Thông tin phần mềm'), 'Hiện dòng "Version x.y.z" (vd Version 2.0.20)', ''),
+        ('TC_HELP_01', 'Tổng đài', 'Danh sách hotline',
+         steps('Chạm Menu (☰) → Hỗ trợ → Tổng đài'),
+         'Có ' + ', '.join(m['hotline']['labels']) + f"; ít nhất {m['hotline']['minNumbers']} số dạng (0xx) xxxx xxxx",
+         'KHÔNG bấm vào số (bấm số sẽ gọi thật)'),
+    ]
+    for e in m['external']:
+        rows.append((e['id'], 'Mở trang web', f"{LABELS.get(e['menuItem'], e['menuItem'])} mở trang web",
+                     steps('Chạm Menu (☰) → ' + LABELS.get(e['menuItem'], e['menuItem']),
+                           'Hộp "Mở bằng": chọn Chrome (không tích "Nhớ lựa chọn")', 'Quay lại app'),
+                     'Chrome mở và tải được trang (đọc được địa chỉ; Chrome Custom Tab: trang hiển thị), trang không báo lỗi',
+                     'Chỉ Android; không gửi gì trên trang'))
+    rows.append(('TC_HELP_05', 'Mạng lưới', 'Bản đồ mạng lưới',
+                 steps('Chạm Menu (☰) → Hỗ trợ → Mạng lưới', 'Nếu hỏi quyền vị trí: Từ chối'),
+                 'Màn Mạng lưới hiển thị (bản đồ + danh sách chi nhánh)', 'Chỉ Android'))
+    f = m['fundCertificates']
+    rows.append(('TC_CCQ_01', 'Chứng chỉ quỹ', 'Phân hệ Chứng chỉ quỹ',
+                 steps('Chạm Menu (☰) → Chứng chỉ quỹ', 'Chạm lần lượt: ' + ', '.join(f['fundTypes'])),
+                 'Có: ' + ', '.join(f['labels']) + '. Mỗi loại quỹ có danh sách quỹ (không "Không tìm thấy chứng chỉ quỹ phù hợp")',
+                 'Chỉ xem'))
+    return rows
+
+
 HEAD = ['No', 'REQ', 'Feature', 'Test Case Description', 'Test Case Procedure', 'Expected Output',
-        'Mã TC tự động', 'Dữ liệu / Ghi chú']
-WIDTH = [6, 22, 20, 40, 48, 48, 15, 44]
+        'Mã TC tự động', 'Dữ liệu / Ghi chú', 'Tự động']
+WIDTH = [6, 22, 20, 40, 48, 48, 15, 44, 12]
+
+
+def _automated_ids():
+    """Every test id the automation really implements: ids in @Description / test data, "TC_MK_05/06/07" expanded."""
+    import glob
+    import re
+    files = glob.glob(os.path.join(ROOT, 'src/test/**/*.java'), recursive=True) + glob.glob(os.path.join(TD, '*'))
+    text = '\n'.join(open(f, encoding='utf-8').read() for f in files)
+    # ids: TC_SKT_02, TX10, EX02_LO, PS_LO, MOD_PRICE, TC_ACC_01b ... (code, @Description, CSV / JSON ids)
+    ids = set(re.findall(r'\b[A-Z][A-Z0-9]*(?:_[A-Za-z0-9]+)+\b|\bTX[0-9]{2}\b', text))
+    for prefix, nums in re.findall(r'\b((?:TC|TX)_[A-Z_]+?)_?([0-9]{2}(?:/[0-9]{2})+)', text):
+        ids.update(f"{prefix}_{n}" for n in nums.split('/'))
+    return ids
+
+
+AUTOMATED = _automated_ids()
+
+
+def automated(tid):
+    import re
+    base = re.split(r'[ /]', str(tid or ''))[0]
+    return 'Có' if base in AUTOMATED or base.endswith('Test') else 'Chưa'
 thin = Side(style='thin', color='BFBFBF')
 BORDER = Border(left=thin, right=thin, top=thin, bottom=thin)
 WRAP = Alignment(wrap_text=True, vertical='top')
@@ -526,13 +651,17 @@ def write_sheet(ws, sections, title, rules):
             c.border = BORDER
         for tid, feat, desc, proc, exp, note in rows:
             no += 1
-            ws.append([no, '', feat, desc, proc, exp, tid, note])
+            auto = automated(tid)
+            ws.append([no, '', feat, desc, proc, exp, tid, note, auto])
             for c in ws[ws.max_row]:
                 c.alignment = WRAP
                 c.border = BORDER
+            if auto == 'Chưa':
+                ws.cell(ws.max_row, 9).fill = PatternFill('solid', fgColor='FCE4D6')
     for i, w in enumerate(WIDTH):
         ws.column_dimensions[chr(65 + i)].width = w
     ws.freeze_panes = 'A4'
+    ws.auto_filter.ref = f"A3:I{ws.max_row}"
     return no
 
 
@@ -546,6 +675,7 @@ post = [x for x in tx if x[0].startswith('Bước 6')]
 tx = [x for x in tx if not x[0].startswith('Bước 6')]
 tab = [('Bước 6 – Tab Giao dịch: ' + n, r) for n, r in moved if n.startswith('Sổ lệnh')]
 menu = [('Bước 7 – Menu: ' + n, r) for n, r in moved if not n.startswith('Sổ lệnh')]
+menu.append(('Bước 7 – Menu: Tài sản / Thông tin phần mềm / Hỗ trợ / Chứng chỉ quỹ', other_menu_rows()))
 post = [('Bước 8 – Đối chiếu sau giao dịch', post[0][1])] if post else []
 
 wb = Workbook()
@@ -553,7 +683,8 @@ ws = wb.active
 ws.title = 'Thị trường – Bảng giá'
 n1 = write_sheet(ws, market, 'BSC Mobile Trading – THỊ TRƯỜNG – BẢNG GIÁ (suite testng-market.xml)',
                  'Không đặt lệnh, không chuyển tiền, không lưu thay đổi. Lỗi hệ thống (E_SYSTEM_ERROR / "Lỗi hệ thống") luôn '
-                 'KHÔNG ĐẠT; dữ liệu trống ở tab/mục được liệt kê => KHÔNG ĐẠT. Cột "Mã TC tự động" = tên test trong code.')
+                 'KHÔNG ĐẠT; dữ liệu trống ở tab/mục được liệt kê => KHÔNG ĐẠT. Cột "Mã TC tự động" = tên test trong code; '
+                 'cột "Tự động": Có = đã có test thực thi, Chưa = kịch bản chưa được tự động hoá (lọc bằng bộ lọc cột).')
 ws2 = wb.create_sheet('Giao dịch')
 n2 = write_sheet(ws2, tx + tab + menu + post, 'BSC Mobile Trading – GIAO DỊCH (suite testng-transaction.xml)',
                  'Tham số cấu hình được (trống = mặc định): order.subaccount.buy/sell, order.symbol.*, menu.tx.amount, '
@@ -561,6 +692,6 @@ n2 = write_sheet(ws2, tx + tab + menu + post, 'BSC Mobile Trading – GIAO DỊC
                  'Đăng nhập → Lệnh thường → Sửa/Huỷ → Lệnh điều kiện + TP/SL → Giao dịch tiền/chứng khoán trong Menu → '
                  'Tab Giao dịch → Menu (Quản lý tài khoản, Tiện ích, Cài đặt, Bảo mật – chỉ xem/validate) → Đối chiếu. '
                  'Lỗi hệ thống luôn KHÔNG ĐẠT. Lệnh do test tạo được tự huỷ. Production chỉ chạy khi chủ tài khoản cho phép '
-                 '(env=prod, tự nhập OTP, tiền 10,000 VND).')
+                 '(env=prod, tự nhập OTP, tiền 10,000 VND). Cột "Tự động": Có = đã có test thực thi, Chưa = kịch bản chưa tự động hoá.')
 wb.save(OUT)
 print(OUT, n1, 'Thị trường – Bảng giá +', n2, 'Giao dịch')

@@ -12,6 +12,7 @@ import vn.bsc.automation.screens.components.AlertDialog;
 import java.util.Comparator;
 import java.time.Duration;
 import java.util.Arrays;
+import java.util.Optional;
 import org.openqa.selenium.Dimension;
 import vn.bsc.automation.core.utils.WaitUtils;
 import vn.bsc.automation.screens.components.ActionSheet;
@@ -158,5 +159,16 @@ public class MenuScreen extends BaseScreen {
     public AlertDialog tapLogout() {
         GestureUtils.tapCenter(logoutIcon());
         return new AlertDialog().waitUntilLoaded();
+    }
+
+    /** "Version x.y.z" row shown after tapping "Thông tin phần mềm" (waits up to 5 s); empty when absent. */
+    public Optional<String> versionText() {
+        String[] found = {null};
+        WaitUtils.condition(() -> {
+            found[0] = screenLines().stream().filter(l -> l.matches("Version\\s+\\d+\\.\\d+(\\.\\d+)+.*"))
+                    .findFirst().orElse(null);
+            return found[0] != null;
+        }, Duration.ofSeconds(5));
+        return Optional.ofNullable(found[0]);
     }
 }

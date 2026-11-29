@@ -1,0 +1,22 @@
+{
+  "_comment": "Chi tiết mã (khảo sát iPhone production 29/11/2026, mã BSI). Mở từ Tìm kiếm. Chỉ xem: nút Mua chỉ mở form Đặt lệnh, không gửi lệnh.",
+  "symbol": "BSI",
+  "exchange": "HOSE",
+  "companyContains": "Chứng khoán BIDV",
+  "tabs": ["Tổng quan", "Lịch sử", "Tin tức", "Phân tích", "Lịch sự kiện"],
+  "priceLabels": ["Trần", "Tham chiếu", "Sàn", "Cao nhất", "Thấp nhất", "Room NN", "Tổng GT (Tỷ)", "Tổng KL", "NN Mua", "NN Bán",
+    "EPS", "Book Value", "P/E", "P/B"],
+  "orderBook": ["Dư mua", "Dư bán", "KL mua", "Giá mua", "Giá bán", "KL bán"],
+  "matchTabs": ["Khối lượng khớp", "Lịch sử khớp lệnh"],
+  "overviewSections": ["Tin tức", "Phân tích", "Lịch sự kiện"],
+  "emptyAllowedTabs": ["Phân tích"],
+  "_emptyAllowed": "Phân tích của một mã có thể chưa có báo cáo: chấp nhận khi app hiện 'Không có dữ liệu' (không để trống)",
+  "technicalChart": ["1D", "Volume"],
+  "companyPage": {
+    "title": "Chi tiết mã chứng khoán",
+    "sections": ["TỔNG QUAN", "TÀI CHÍNH", "KỸ THUẬT", "TIN TỨC", "BIỂU ĐỒ GIÁ", "PHÂN TÍCH CƠ BẢN", "PHÂN TÍCH KỸ THUẬT",
+      "CƠ CẤU CỔ ĐÔNG", "LỊCH SỬ GIAO DỊCH", "CỔ PHIẾU CÙNG NGÀNH"],
+    "fields": ["KLGD trung bình 10 ngày", "Trần", "Tham chiếu", "Sàn", "Cao nhất", "Thấp nhất", "Cổ phiếu lưu hành"],
+    "technicalGauge": ["Bán mạnh", "Bán", "Trung lập", "Mua", "Mua mạnh"]
+  }
+}

@@ -379,4 +379,27 @@ public class MarketScreen extends BaseScreen {
         }
         return false;
     }
+
+    // ---------------------------------------------------------------- targets reached from Tổng quan
+
+    /** "Nộp tiền vào TKCK" sheet: the deposit accounts (BSC + digits) listed. */
+    public List<UiNode> depositAccounts() {
+        return inspector.content().stream().filter(n -> n.clickable() && n.desc().matches("BSC[0-9]+")).toList();
+    }
+
+    /** Candle chart opened by "Đồ thị" (WebView): coloured share of its plot area once drawn. */
+    public double candleChartRatio() {
+        WaitUtils.pause(Duration.ofSeconds(5)); // WebView chart: no UI signal to wait on
+        return inspector.colouredRatioOfWindow(0.12, 0.6);
+    }
+
+    /** "Cài đặt chỉ số thị trường" sheet opened (its "Xác nhận" button). */
+    public boolean indexSettingsOpened(Duration timeout) {
+        return shows("Xác nhận", timeout);
+    }
+
+    /** Index rows of the "Cài đặt chỉ số thị trường" sheet ("VNINDEX\n..."). */
+    public List<UiNode> indexSettingsRows() {
+        return inspector.content().stream().filter(n -> n.clickable() && n.desc().matches("(?s)[A-Za-z0-9]+\\n.+")).toList();
+    }
 }

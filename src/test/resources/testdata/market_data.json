@@ -150,28 +150,6 @@
       "sections": []
     }
   ],
-  "search": [
-    {
-      "category": "Chứng khoán",
-      "keyword": "BSI",
-      "expectContains": "BSI"
-    },
-    {
-      "category": "Tin tức",
-      "keyword": "BSI",
-      "expectContains": "BSI"
-    },
-    {
-      "category": "Chức năng",
-      "keyword": "Chuyển",
-      "expectContains": "Chuyển tiền nội bộ"
-    },
-    {
-      "category": "Chức năng",
-      "keyword": "lệnh",
-      "expectContains": "Sổ lệnh"
-    }
-  ],
   "marketFeatures": {
     "_comment": "Thị trường > Tổng quan: chức năng nổi bật (label -> kiểu kiểm tra), tab của các màn Xem thêm. Chỉ mở / xem, không lưu thay đổi.",
     "quickActions": [

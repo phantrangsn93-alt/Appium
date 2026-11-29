@@ -2,7 +2,6 @@ package vn.bsc.automation.unit;
 
 import org.testng.annotations.Test;
 import vn.bsc.automation.data.OrderCase;
-import vn.bsc.automation.flows.OrderFlow;
 import vn.bsc.automation.flows.OrderResultReader;
 
 import static org.assertj.core.api.Assertions.assertThat;

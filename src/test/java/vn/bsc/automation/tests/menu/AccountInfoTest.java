@@ -20,7 +20,6 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 
-import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * READ-ONLY: account management / utilities / settings screens of the menu show their fields, columns and data.

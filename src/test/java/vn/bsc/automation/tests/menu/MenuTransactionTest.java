@@ -12,6 +12,7 @@ import org.testng.annotations.Test;
 import vn.bsc.automation.base.LoggedInBaseTest;
 import vn.bsc.automation.core.config.AppConfig;
 import vn.bsc.automation.data.MenuTransactionCase;
+import vn.bsc.automation.data.MenuTransactionRules;
 import vn.bsc.automation.flows.OrderFlow;
 import vn.bsc.automation.flows.OrderResultReader;
 import vn.bsc.automation.flows.OrderFlow.Outcome;
@@ -25,21 +26,12 @@ import vn.bsc.automation.screens.components.AppHeader;
 
 import java.time.Duration;
 import java.time.LocalTime;
-import java.util.Arrays;
-import java.util.List;
-import java.util.Optional;
 import java.util.Map;
 import java.util.Set;
-import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import vn.bsc.automation.core.config.ConfigReader;
 import vn.bsc.automation.core.utils.AllureUtils;
-import vn.bsc.automation.screens.components.ContentInspector;
-import vn.bsc.automation.core.utils.GestureUtils;
-import vn.bsc.automation.core.utils.WaitUtils;
-import vn.bsc.automation.core.utils.UiNode;
-import org.assertj.core.api.SoftAssertions;
 import vn.bsc.automation.data.TransactionLog;
 import vn.bsc.automation.screens.components.BottomNavBar;
 
@@ -94,10 +86,6 @@ public class MenuTransactionTest extends LoggedInBaseTest {
         if (!c.enabled()) {
             throw new SkipException(c.note().isBlank() ? "Tắt trong dữ liệu" : c.note());
         }
-        if (SCREEN_CHECKS.containsKey(c.menuItem())) {
-            screenCheck(c, SCREEN_CHECKS.get(c.menuItem())); // read-only: never submits anything
-            return;
-        }
         if (!AppConfig.orderSubmitEnabled()) {
             throw new SkipException("Giao dịch thật đang khoá (order.submit.enabled=false)");
         }
@@ -117,6 +105,7 @@ public class MenuTransactionTest extends LoggedInBaseTest {
         assertThat(before).as("[%s] Đọc được số dư trên form trước giao dịch (nhãn: %s) - chưa gửi giao dịch",
                 c.id(), TransactionFormScreen.BALANCE_LABELS).isNotNull();
         Allure.addAttachment(before.getKey() + " (trước)", String.format("%,d", before.getValue()));
+        String sender = form.firstFieldValue("Tiểu khoản chuyển", "Tiểu khoản", "Từ tiểu khoản", "Tài khoản giao dịch");
         String receiver = "CHUYEN_TIEN_NOI_BO".equals(c.option())
                 ? form.firstFieldValue("Tiểu khoản nhận", "Tiểu khoản đích", "Đến tiểu khoản", "Tiểu khoản chuyển đến") : null;
 
@@ -130,7 +119,7 @@ public class MenuTransactionTest extends LoggedInBaseTest {
         }
         assertThat(OrderResultReader.isSystemError(out.message())).as("[%s] Lỗi hệ thống: %s", c.id(), out.message()).isFalse();
         assertThat(out.success()).as("[%s] Giao dịch thành công. Hệ thống trả: '%s'", c.id(), out.message()).isTrue();
-        TransactionLog.succeeded(c, receiver); // statements checked by PostTransactionCheckTest
+        TransactionLog.succeeded(c, receiver, sender, symbol); // statements checked by PostTransactionCheckTest
         checkBalanceMoved(c, before, symbol);
     }
 
@@ -196,32 +185,26 @@ public class MenuTransactionTest extends LoggedInBaseTest {
     // ---------------------------------------------------------------- expected refusals (owner rules 25/11/2026)
 
     /**
-     * True when a REFUSAL is the correct answer for this case, after asserting it was that refusal: a CCP margin
-     * deposit below {@code menu.tx.ccp.min} (fee + VAT), a money transfer after {@code menu.tx.transfer.cutoff}
-     * (out of hours), or an amount above the available balance.
+     * True when a REFUSAL is the correct answer ({@link MenuTransactionRules}), after asserting it was that refusal.
      */
     private static boolean expectedRefusal(MenuTransactionCase c, Map.Entry<String, Long> before, Outcome out) {
+        MenuTransactionRules rules = new MenuTransactionRules(Long.parseLong(ConfigReader.get("menu.tx.ccp.min", "500000")),
+                LocalTime.parse(ConfigReader.get("menu.tx.transfer.cutoff", "19:00")));
         long amount = Long.parseLong(c.amount());
-        long ccpMin = Long.parseLong(ConfigReader.get("menu.tx.ccp.min", "500000"));
-        String cutoff = ConfigReader.get("menu.tx.transfer.cutoff", "19:00");
-        if ("NOP_KY_QUY_CCP".equals(c.option()) && amount < ccpMin) {
-            return refused(c, out, CCP_BELOW_FEE, String.format("Nộp ký quỹ CCP %,d < %,d phải báo số tiền phải lớn hơn "
-                    + "phí và VAT", amount, ccpMin));
+        MenuTransactionRules.Expected expected = rules.expected(c.menuItem(), c.option(), amount, before.getValue(), LocalTime.now());
+        String rule = switch (expected) {
+            case CCP_BELOW_FEE -> String.format("Nộp ký quỹ CCP %,d < %,d phải báo số tiền phải lớn hơn phí và VAT",
+                    amount, rules.ccpMinimum());
+            case OUT_OF_HOURS -> "Sau " + rules.transferCutoff() + " chuyển tiền phải báo ngoài giờ giao dịch";
+            case INSUFFICIENT -> String.format("Số tiền %,d > %s %,d: app phải báo không đủ tiền / vượt mức tối đa",
+                    amount, before.getKey(), before.getValue());
+            case SUCCESS -> null;
+        };
+        if (rule == null) {
+            return false;
         }
-        if ("CHUYEN_TIEN".equals(c.menuItem()) && !LocalTime.now().isBefore(LocalTime.parse(cutoff))) {
-            return refused(c, out, OUT_OF_HOURS, "Sau " + cutoff + " chuyển tiền phải báo ngoài giờ giao dịch");
-        }
-        if (amount > before.getValue()) {
-            return refused(c, out, INSUFFICIENT, String.format("Số tiền %,d > %s %,d: app phải báo không đủ tiền / vượt "
-                    + "mức tối đa", amount, before.getKey(), before.getValue()));
-        }
-        return false;
-    }
-
-    private static boolean refused(MenuTransactionCase c, Outcome out, Pattern expected, String rule) {
         assertThat(out.success()).as("[%s] %s, nhưng giao dịch vẫn thành công: '%s'", c.id(), rule, out.message()).isFalse();
-        assertThat(expected.matcher(out.message()).find()).as("[%s] %s. Hệ thống trả: '%s'", c.id(), rule, out.message())
-                .isTrue();
+        assertThat(expected.matches(out.message())).as("[%s] %s. Hệ thống trả: '%s'", c.id(), rule, out.message()).isTrue();
         Allure.addAttachment("Kết luận", "App chặn đúng - " + rule + ": " + out.message());
         return true;
     }
@@ -233,87 +216,6 @@ public class MenuTransactionTest extends LoggedInBaseTest {
     /** Transactions between the customer's own accounts: no fee, the balance moves by exactly the amount. */
     private static final Set<String> EXACT = Set.of("CHUYEN_TIEN_NOI_BO", "NOP_TIEN_PHAI_SINH", "RUT_TIEN_PHAI_SINH",
             "PHONG_TOA_TIEN", "GIAI_TOA_TIEN");
-
-    /** CCP margin deposit refused because the amount does not cover the fee + VAT. */
-    private static final Pattern CCP_BELOW_FEE = Pattern.compile("(?i)phải lớn hơn số tiền phí");
-    /** Refusal outside the transaction window. */
-    private static final Pattern OUT_OF_HOURS = Pattern.compile("(?i)ngoài giờ giao dịch|ngoài thời gian giao dịch");
-    /** Refusal because the amount exceeds what is available. */
-    private static final Pattern INSUFFICIENT = Pattern.compile("(?i)không đủ|vượt quá|nhỏ hơn hoặc bằng số tiền tối đa"
-            + "|lớn hơn số (dư|tiền) (khả dụng|tối đa|có thể)|số dư không đủ|insufficient");
-
-    // ---------------------------------------------------------------- screen-only cases
-
-    /**
-     * Transactions that need something on the account first (a right to buy, an open CW IPO, a voucher, an order
-     * waiting for confirmation, a framework loan contract). Surveyed 25/11/2026. The test opens the screen, checks
-     * its fields / columns and the list: empty -> SKIP with the live reason; data -> SKIP asking for a survey of the
-     * registration form (nothing is ever submitted here).
-     */
-    private record ScreenCheck(List<String> labels, List<String> tabs, String header, String emptyReason) {
-    }
-
-    private static final Map<String, ScreenCheck> SCREEN_CHECKS = Map.of(
-            "DANG_KY_QUYEN_MUA", new ScreenCheck(List.of("Tiểu khoản", "Mã CK", "KL mua tối đa", "Ngày hết hạn"),
-                    List.of(), "Mã CK", "Không có quyền mua khả dụng trên tiểu khoản"),
-            "DANG_KY_MUA_CW_IPO", new ScreenCheck(List.of("Tiểu khoản", "Danh sách IPO", "IPO đã đăng ký", "Mã CW IPO",
-                    "Số lượng phát hành", "Ngày hết hạn"), List.of(), "Mã CW IPO", "Không có đợt chứng quyền IPO đang mở"),
-            "DANG_KY_VOUCHER", new ScreenCheck(List.of("Còn hiệu lực", "Nhận ưu đãi"),
-                    List.of("Còn hiệu lực", "Nhận ưu đãi"), null, "Không có voucher còn hiệu lực / ưu đãi để nhận"),
-            "XAC_NHAN_LENH_ONLINE", new ScreenCheck(List.of("Tiểu khoản", "Từ ngày", "Đến ngày", "Mã CK", "Ngày GD", "Giá",
-                    "KL", "Xác nhận tất cả", "Chọn lệnh"), List.of(), "Ngày GD", "Không có lệnh chờ xác nhận trong ngày"),
-            // "Số dư khả dụng" / "Số dư cho vay" are drawn but not exposed in the accessibility tree
-            "CHO_VAY", new ScreenCheck(List.of("Chuyển tiền cho vay", "Đăng ký HĐ khung", "Tiểu khoản", "Tạo mới"), List.of(), "Ngày tạo khoản", "Chưa có khoản cho vay. Tạo mới cần đăng ký "
-                    + "Hợp đồng khung (đồng ý điều khoản hợp đồng) - chờ chủ tài khoản quyết định"));
-
-    private void screenCheck(MenuTransactionCase c, ScreenCheck chk) {
-        MenuItem item = MenuItem.valueOf(c.menuItem());
-        MenuScreen menu = new MenuScreen();
-        menu.waitUntilLoaded();
-        menu.open(item);
-        WaitUtils.pause(Duration.ofSeconds(2)); // list loads
-        AllureUtils.attachScreenshot(c.id() + " - " + item.title);
-        List<UiNode> nodes = new ContentInspector().content();
-        SoftAssertions soft = new SoftAssertions();
-        for (String l : chk.labels()) {
-            // the app often merges several labels into one node ("Mã CW IPO\nSố lượng phát hành\nNgày hết hạn")
-            soft.assertThat(nodes.stream().anyMatch(n -> Arrays.stream(n.desc().split("\n"))
-                    .anyMatch(line -> line.trim().equals(l) || line.trim().startsWith(l + " "))))
-                    .as("[%s] Màn %s có \"%s\"", c.id(), item.title, l).isTrue();
-        }
-        soft.assertAll();
-        int rows = 0;
-        if (chk.tabs().isEmpty()) {
-            rows = rowsBelow(nodes, chk.header());
-        } else {
-            for (String tab : chk.tabs()) {
-                nodes.stream().filter(n -> n.desc().startsWith(tab + "\n")).findFirst().ifPresent(GestureUtils::tap);
-                WaitUtils.pause(Duration.ofSeconds(2));
-                AllureUtils.attachScreenshot(c.id() + " - tab " + tab);
-                List<UiNode> now = new ContentInspector().content();
-                int barBottom = now.stream().filter(n -> n.desc().contains("trong tổng số"))
-                        .mapToInt(n -> n.y() + n.height()).max().orElse(0);
-                rows += (int) now.stream().filter(n -> n.y() > barBottom && !n.desc().isBlank()).count();
-                nodes = now;
-            }
-        }
-        if (rows == 0) {
-            throw new SkipException(chk.emptyReason() + " (kiểm tra lúc chạy " + LocalTime.now().withNano(0) + ")");
-        }
-        throw new SkipException("Có " + rows + " dòng dữ liệu trên màn " + item.title
-                + " - cần khảo sát form đăng ký để bật giao dịch thật (xem ảnh chụp)");
-    }
-
-    /** Data rows under the column header (labels on the header row itself are not rows). */
-    private static int rowsBelow(List<UiNode> nodes, String header) {
-        Optional<UiNode> h = nodes.stream().filter(n -> n.desc().startsWith(header)).findFirst();
-        if (h.isEmpty()) {
-            return 0;
-        }
-        int below = h.get().y() + h.get().height();
-        return (int) nodes.stream().filter(n -> n.y() >= below + 4 && n.desc().contains("\n")
-                && !n.desc().startsWith("Xác nhận tất cả")).count();
-    }
 
     /** Picks the configured sub-account (config key {@code key}; empty = keep the form's default). */
     private static void selectConfigured(TransactionFormScreen form, String key, String... labels) {

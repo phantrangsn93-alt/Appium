@@ -163,6 +163,12 @@ public class ContentInspector extends BaseScreen {
      * expose no values to accessibility. Only the 15%-60% horizontal band is sampled: skips the Y-axis labels and
      * the floating promo banner on the right.
      */
+    /** {@link #colouredPixelRatio(int, int)} for a band given as fractions of the window height. */
+    public double colouredRatioOfWindow(double topFraction, double bottomFraction) {
+        int h = driver().manage().window().getSize().getHeight();
+        return colouredPixelRatio((int) (h * topFraction), (int) (h * bottomFraction));
+    }
+
     public double colouredPixelRatio(int top, int bottom) {
         try {
             byte[] png = driver().getScreenshotAs(OutputType.BYTES);

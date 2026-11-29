@@ -77,13 +77,14 @@ public final class GestureUtils {
             Rectangle r = el.getRect();
             int cx = r.getX() + r.getWidth() / 2, cy = r.getY() + r.getHeight() / 2;
             int dx = (int) (r.getWidth() * percent / 2), dy = (int) (r.getHeight() * percent / 2);
-            Point from = new Point(cx, cy), to;
-            switch (direction.toLowerCase()) {
-                case "left" -> { from = new Point(cx + dx, cy); to = new Point(cx - dx, cy); }
-                case "right" -> { from = new Point(cx - dx, cy); to = new Point(cx + dx, cy); }
-                case "up" -> { from = new Point(cx, cy + dy); to = new Point(cx, cy - dy); }
-                default -> { from = new Point(cx, cy - dy); to = new Point(cx, cy + dy); }
-            }
+            // swipe "left" = finger moves right to left (content moves left)
+            Point from = switch (direction.toLowerCase()) {
+                case "left" -> new Point(cx + dx, cy);
+                case "right" -> new Point(cx - dx, cy);
+                case "up" -> new Point(cx, cy + dy);
+                default -> new Point(cx, cy - dy);
+            };
+            Point to = new Point(2 * cx - from.getX(), 2 * cy - from.getY());
             swipe(from, to, Duration.ofMillis(400));
             return;
         }

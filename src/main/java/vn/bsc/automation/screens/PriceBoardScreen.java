@@ -33,6 +33,11 @@ public class PriceBoardScreen extends BaseScreen {
     private static final Pattern STOCK_ROW =
             Pattern.compile("^[A-Z0-9]{3,10}\\s*\\n\\s*\\|\\s*\\n\\s*(HOSE|HNX|UPCOM)\\s*\\n");
 
+    /** Strict price-board row shape "AAA\n|\nHOSE\n..." (news rows "TNG\nHNX | 23/11/2026" do not match). */
+    public static boolean isStockRow(String desc) {
+        return desc != null && STOCK_ROW.matcher(desc).find();
+    }
+
     private final By stockRows = Locators.xpath("//android.view.View[contains(@content-desc,'|') and "
             + "(contains(@content-desc,'HOSE') or contains(@content-desc,'HNX') or contains(@content-desc,'UPCOM'))]");
 
@@ -57,7 +62,7 @@ public class PriceBoardScreen extends BaseScreen {
                 .map(Locators::nfc)
                 // strict row shape "AAA\n|\nHOSE\n...": news rows ("TNG\nHNX | 23/11/2026") and list containers
                 // also contain "|" and an exchange name
-                .filter(d -> STOCK_ROW.matcher(d).find())
+                .filter(PriceBoardScreen::isStockRow)
                 .map(StockRow::parse)
                 .collect(Collectors.toList());
     }

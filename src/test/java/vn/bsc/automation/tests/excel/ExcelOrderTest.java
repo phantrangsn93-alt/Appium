@@ -19,6 +19,7 @@ import vn.bsc.automation.core.config.AppConfig;
 import vn.bsc.automation.core.utils.UiNode;
 import vn.bsc.automation.core.market.TradingSession;
 import vn.bsc.automation.data.OrderActionCase;
+import vn.bsc.automation.data.MarketOrderSessionRules;
 import vn.bsc.automation.data.OrderCase;
 import vn.bsc.automation.data.OrderRegistry;
 import vn.bsc.automation.data.OrderRegistry.PlacedOrder;
@@ -77,18 +78,18 @@ public class ExcelOrderTest extends LoggedInBaseTest {
                 ConfigReader.get("orders.include", ".*"));
         return OrderCase.load("testdata/orders.csv").stream()
                 .filter(OrderCase::enabled).filter(c -> include.matcher(c.id()).matches())
-                .filter(c -> !c.isConditional() && !c.isTpSl())
+                .filter(c -> !c.inConditionalBook()) // LO-GTC goes with the conditional orders (tab Điều kiện)
                 .map(c -> new Object[]{c}).toArray(Object[][]::new);
     }
 
-    /** Conditional orders (Stop Limit / Trailing Stop / OCO) and TP/SL - run AFTER the normal orders' modify/cancel. */
+    /** Conditional-book orders (Stop Limit / Trailing Stop / OCO / TP/SL / LO-GTC) - run AFTER the normal orders' modify/cancel. */
     @DataProvider(name = "conditionalOrders")
     public Object[][] conditionalOrders() {
         Pattern include = Pattern.compile(
                 ConfigReader.get("orders.include", ".*"));
         return OrderCase.load("testdata/orders.csv").stream()
                 .filter(OrderCase::enabled).filter(c -> include.matcher(c.id()).matches())
-                .filter(c -> c.isConditional() || c.isTpSl())
+                .filter(OrderCase::inConditionalBook) // Stop Limit / Trailing Stop / OCO / TP/SL / LO-GTC
                 .map(c -> new Object[]{c}).toArray(Object[][]::new);
     }
 
@@ -116,10 +117,18 @@ public class ExcelOrderTest extends LoggedInBaseTest {
     /** Priority 3: after placing (1) and modifying / cancelling (2) the normal orders. */
     @Test(dataProvider = "conditionalOrders", priority = 3, groups = {"excel", "order", "real-order", "manual-input"})
     @Severity(SeverityLevel.BLOCKER)
-    @Description("Đặt lệnh điều kiện (Stop Limit / Trailing Stop / OCO) và TP/SL: thông báo thành công, Sổ lệnh tab Điều kiện "
+    @Description("Đặt lệnh điều kiện (Stop Limit / Trailing Stop / OCO / LO-GTC) và TP/SL: thông báo thành công, Sổ lệnh tab Điều kiện "
             + "có lệnh trạng thái \"Chờ kích hoạt\"")
     public void placeConditionalOrder(OrderCase c) {
         runOrder(c);
+    }
+
+    /** Available quantity in Danh mục before a sell order (null when not checked / not a sell). */
+    private Long sellAvailableBefore;
+
+    /** Normal (not conditional) sell orders of stocks are checked against Danh mục. */
+    private static boolean sellChecksPortfolio(OrderCase c) {
+        return c.side() == OrderCase.Side.SELL && !c.inConditionalBook() && !"DERIVATIVE".equals(c.exchange());
     }
 
     private void runOrder(OrderCase c) {
@@ -129,6 +138,15 @@ public class ExcelOrderTest extends LoggedInBaseTest {
 
         // rows of this order already in the book (same symbol/side/qty/type) - to detect the new one afterwards
         OrderSpec probe = probeSpec(c);
+        // sell: available quantity of the symbol in Danh mục before the order (checked again after it)
+        sellAvailableBefore = sellChecksPortfolio(c) ? navigator.openTrading().openPortfolio().availableQuantity(c.symbol()) : null;
+        if (sellAvailableBefore != null) {
+            Allure.parameter("Danh mục - KL khả dụng trước", sellAvailableBefore);
+            if (sellAvailableBefore < c.quantity()) {
+                throw new SkipException(String.format("Danh mục chỉ có %,d %s khả dụng (< %,d) - không đủ để kiểm tra lệnh bán",
+                        sellAvailableBefore, c.symbol(), c.quantity()));
+            }
+        }
         int rowsBefore = navigator.openTrading().openOrderBook().count(probe, OrderBookScreen.placedStatus(probe));
 
         Outcome out;
@@ -172,6 +190,42 @@ public class ExcelOrderTest extends LoggedInBaseTest {
         assertThat(OrderResultReader.isSystemError(out.message()))
                 .as("[%s] Lỗi hệ thống khi đặt lệnh: %s", c.id(), out.message()).isFalse();
 
+        // market order types follow the session rules (ATO / ATC / MTL / MOK / MAK / PLO)
+        TradingSession.Phase phase = TradingSession.phase(c.exchange(), ZonedDateTime.now(TradingSession.VN));
+        Optional<MarketOrderSessionRules.Expected> rule = MarketOrderSessionRules.expected(c.orderType(), phase);
+        if (rule.isPresent()) {
+            Allure.parameter("Phiên hiện tại", phase);
+            Allure.parameter("Kỳ vọng", rule.get());
+            switch (rule.get()) {
+                case INVALID_SESSION -> {
+                    assertThat(out.success()).as("[%s] %s trong phiên %s: phải báo phiên không hợp lệ, nhưng đặt được: %s",
+                            c.id(), c.orderType(), phase, out.message()).isFalse();
+                    // after the close the system may still be in its end-of-day batch: that refusal is right too
+                    boolean expectedRefusal = MarketOrderSessionRules.isInvalidSessionMessage(out.message())
+                            || phase == TradingSession.Phase.CLOSED && MarketOrderSessionRules.isBatchMessage(out.message());
+                    assertThat(expectedRefusal)
+                            .as("[%s] %s trong phiên %s: thông báo \"Phiên không hợp lệ\". Hệ thống trả: '%s'",
+                                    c.id(), c.orderType(), phase, out.message()).isTrue();
+                }
+                case QUEUED_IF_SYSTEM_OPEN -> {
+                    if (out.success()) {
+                        verifyPlacedOrder(c, out, placed, false); // system reopened after the batch: "Chờ gửi"
+                    } else {
+                        assertThat(MarketOrderSessionRules.isBatchMessage(out.message()))
+                                .as("[%s] %s sau giờ đóng cửa: đặt được (Chờ gửi) khi hệ thống đã mở cửa, hoặc báo đang "
+                                        + "xử lý cuối ngày khi chưa. Hệ thống trả: '%s'", c.id(), c.orderType(), out.message())
+                                .isTrue();
+                        Allure.addAttachment("Kết luận", "Hệ thống chưa mở cửa sau batch cuối ngày - chưa đặt được (đúng)");
+                    }
+                }
+                case SENT, QUEUED -> {
+                    assertThat(out.success()).as("[%s] %s trong phiên %s: phải đặt thành công. Hệ thống trả: %s",
+                            c.id(), c.orderType(), phase, out.message()).isTrue();
+                    verifyPlacedOrder(c, out, placed, rule.get() == MarketOrderSessionRules.Expected.SENT);
+                }
+            }
+            return;
+        }
         if (inSession) {
             assertThat(out.success()).as("[%s] Trong phiên: phải đặt lệnh thành công. Hệ thống trả: %s", c.id(), out.message())
                     .isTrue();
@@ -214,6 +268,7 @@ public class ExcelOrderTest extends LoggedInBaseTest {
                 OrderBookScreen after = navigator.openTrading().openOrderBook();
                 Optional<UiNode> newRow = after.waitFor(newSpec, OrderBookScreen.STATUS_PLACED, BOOK_TIMEOUT);
                 if (newRow.isPresent()) {
+                    OrderRegistry.markModified(o.source().id()); // the original row is "Đã sửa" in the order history
                     OrderRegistry.updateQuantity(o.source().id(), m.quantity());
                     if (m.price() != null) {
                         OrderRegistry.updatePrice(o.source().id(), m.price());
@@ -312,6 +367,13 @@ public class ExcelOrderTest extends LoggedInBaseTest {
             Allure.addAttachment(what + " trước / sau (lệnh điều kiện)", before + " -> " + after);
             soft.assertThat(after).as("[%s] (3) Lệnh điều kiện: %s không đổi (trước %,d)", c.id(), what, before)
                     .isEqualTo(before);
+        }
+        if (sellAvailableBefore != null && sellAvailableBefore >= 0) {
+            // (4) sell: Giao dịch > Danh mục - available quantity of the symbol drops by the quantity sold
+            long after = navigator.openTrading().openPortfolio().availableQuantity(c.symbol());
+            Allure.addAttachment("Danh mục - KL khả dụng " + c.symbol() + " trước / sau", sellAvailableBefore + " -> " + after);
+            soft.assertThat(after).as("[%s] (4) Danh mục: KL khả dụng %s giảm %,d (trước %,d)", c.id(), c.symbol(),
+                    c.quantity(), sellAvailableBefore).isEqualTo(sellAvailableBefore - c.quantity());
         }
         boolean checkBalance = !c.inConditionalBook();
         if (checkBalance && out.balanceBefore() != null) {

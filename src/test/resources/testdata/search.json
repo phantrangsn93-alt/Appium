@@ -1,6 +1,11 @@
 {
-  "stocks": [
-    { "keyword": "BSI", "symbol": "BSI", "companyContains": "Chứng khoán BIDV" },
-    { "keyword": "AAA", "symbol": "AAA", "companyContains": "An Phát" }
-  ]
+  "_comment": "Tìm kiếm (2 case, chủ TK duyệt 29/11/2026): 1) tìm mã -> nhóm Chứng khoán có đúng mã + tên công ty, nhóm Tin tức có kết quả; 2) nhóm Chức năng tìm \"chuyển tiền\" -> có các chức năng results; bấm \"open\" mở thẳng màn chức năng (opensTitle, opensField) - khảo sát iPhone 29/11/2026.",
+  "stock": { "keyword": "BSI", "symbol": "BSI", "companyContains": "Chứng khoán BIDV" },
+  "function": {
+    "keyword": "chuyển tiền",
+    "results": ["Chuyển tiền nội bộ", "Chuyển tiền ra ngoài"],
+    "open": "Chuyển tiền nội bộ",
+    "opensTitle": "Chuyển tiền nội bộ",
+    "opensField": "Số tiền tối đa được chuyển"
+  }
 }

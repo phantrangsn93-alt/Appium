@@ -180,7 +180,8 @@ public class OrderFlow {
                         + "). Đặt order.symbol.sell=<mã đang nắm giữ> hoặc order.tpsl.any.holding=true");
             }
             symbol = held.get(0);
-            LoggerFactory.getLogger(OrderFlow.class).warn("TP/SL: không có {} trong danh mục - dùng mã đầu tiên {} (order.tpsl.any.holding=true)", c.symbol(), symbol);
+            LoggerFactory.getLogger(OrderFlow.class).warn(
+                    "TP/SL: không có {} trong danh mục - dùng mã đầu tiên {} (order.tpsl.any.holding=true)", c.symbol(), symbol);
         }
         TpSlSheet sheet = portfolio.openTpSl(symbol);
         long qty = Math.min(c.quantity(), sheet.maxQuantity());

@@ -13,9 +13,11 @@ import vn.bsc.automation.core.config.AppConfig;
 import vn.bsc.automation.core.driver.DriverManager;
 import vn.bsc.automation.core.utils.GestureUtils;
 import vn.bsc.automation.core.utils.Locators;
+import vn.bsc.automation.core.utils.UiNode;
 import vn.bsc.automation.core.utils.WaitUtils;
 
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -219,5 +221,29 @@ public abstract class BaseScreen {
                 }
             }
         }
+    }
+
+    /** True when an element labelled {@code label} (any Unicode form) is on screen within {@code timeout}. */
+    public boolean shows(String label, Duration timeout) {
+        return isVisible(Locators.a11y(label), timeout);
+    }
+
+    /** Every text line on screen (content-desc / iOS label, else text / value), split on line breaks, in order. */
+    public List<String> screenLines() {
+        List<String> out = new ArrayList<>();
+        for (UiNode n : UiNode.snapshot(driver().getPageSource())) {
+            for (String line : n.label().split("\n")) {
+                if (!line.trim().isEmpty()) {
+                    out.add(line.trim());
+                }
+            }
+        }
+        return out;
+    }
+
+    /** True when a line of the screen equals {@code label} or starts with it ("label: value", "label 123"). */
+    public boolean hasLine(String label) {
+        return screenLines().stream().anyMatch(l -> l.equals(label) || l.startsWith(label + " ") || l.startsWith(label + ":")
+                || l.startsWith(label + "\u00a0"));
     }
 }

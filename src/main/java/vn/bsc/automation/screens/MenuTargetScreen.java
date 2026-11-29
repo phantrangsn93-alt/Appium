@@ -4,6 +4,7 @@ import org.openqa.selenium.By;
 import vn.bsc.automation.core.base.BaseScreen;
 import vn.bsc.automation.core.utils.Locators;
 import vn.bsc.automation.core.utils.UiNode;
+import vn.bsc.automation.screens.components.ContentInspector;
 
 import java.util.List;
 import java.time.Duration;
@@ -155,5 +156,25 @@ public class MenuTargetScreen extends BaseScreen {
             }
         }
         return out;
+    }
+
+    /** Data rows (multi-line nodes) under the column header whose first line starts with {@code header}. */
+    public int rowsBelow(String header) {
+        List<UiNode> nodes = new ContentInspector().content();
+        return nodes.stream().filter(n -> n.desc().startsWith(header)).findFirst()
+                .map(h -> (int) nodes.stream().filter(n -> n.y() >= h.y() + h.height() + 4 && n.desc().contains("\n")
+                        && !n.desc().startsWith("Xác nhận tất cả")).count())
+                .orElse(0);
+    }
+
+    /** Opens tab {@code name} of the screen and counts the labelled nodes under the tab bar. */
+    public int rowsUnderTab(String name) {
+        new ContentInspector().content().stream().filter(n -> n.desc().startsWith(name + "\n")).findFirst()
+                .ifPresent(GestureUtils::tap);
+        WaitUtils.pause(Duration.ofSeconds(2)); // list loads
+        List<UiNode> now = new ContentInspector().content();
+        int barBottom = now.stream().filter(n -> n.desc().contains("trong tổng số"))
+                .mapToInt(n -> n.y() + n.height()).max().orElse(0);
+        return (int) now.stream().filter(n -> n.y() > barBottom && !n.desc().isBlank()).count();
     }
 }

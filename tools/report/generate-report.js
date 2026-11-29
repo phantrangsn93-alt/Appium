@@ -52,9 +52,10 @@ const MODULES = {
   AccountInfoTest: 'Quản lý tài khoản / Tiện ích / Cài đặt', StatementTest: 'Sao kê',
   PostTransactionCheckTest: 'Kiểm tra sau giao dịch', IosPlatformTest: 'Framework (unit)',
   SearchTest: 'Tìm kiếm', StockDetailTest: 'Chi tiết mã CK',
-  MenuTransactionTest: 'Giao dịch trong Menu', OrderCleanupTest: 'Công cụ dọn lệnh',
+  MenuTransactionTest: 'Giao dịch trong Menu', MenuScreenCheckTest: 'Giao dịch Menu cần điều kiện (kiểm tra màn)',
+  MenuOtherItemsTest: 'Menu: Tài sản / Hỗ trợ / Chứng chỉ quỹ', OrderCleanupTest: 'Công cụ dọn lệnh',
   ExcelOrderTest: 'Đặt / Sửa / Huỷ lệnh thật (Excel)', LocatorsTest: 'Framework (unit)',
-  OrderDataTest: 'Framework (unit)', OrderBookMatchTest: 'Framework (unit)', OrderResultMessageTest: 'Framework (unit)'
+  OrderDataTest: 'Framework (unit)', OrderBookMatchTest: 'Framework (unit)', OrderResultMessageTest: 'Framework (unit)', MenuTransactionRulesTest: 'Framework (unit)'
 };
 
 const cases = new Map();

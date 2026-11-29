@@ -11,19 +11,13 @@ import vn.bsc.automation.data.OrderRegistry.PlacedOrder;
 import vn.bsc.automation.data.OrderSpec;
 import vn.bsc.automation.screens.components.OrderConfirmDialog;
 
-import java.text.NumberFormat;
 import java.time.Duration;
 import java.util.List;
-import java.util.Locale;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.math.BigDecimal;
-import java.math.RoundingMode;
-import java.text.DecimalFormat;
-import java.text.DecimalFormatSymbols;
 import java.time.LocalTime;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Comparator;
 import java.util.Optional;
 import java.util.regex.Matcher;
@@ -31,7 +25,6 @@ import org.openqa.selenium.Point;
 import vn.bsc.automation.core.config.ConfigReader;
 import vn.bsc.automation.core.config.Platform;
 import vn.bsc.automation.core.utils.WaitUtils;
-import vn.bsc.automation.data.OrderCase;
 import vn.bsc.automation.screens.components.AlertDialog;
 
 import static vn.bsc.automation.data.OrderSpec.hasStatus;

@@ -6,6 +6,8 @@
             <class name="vn.bsc.automation.unit.LocatorsTest"/>
             <class name="vn.bsc.automation.unit.OrderDataTest"/>
             <class name="vn.bsc.automation.unit.OrderBookMatchTest"/>
+            <class name="vn.bsc.automation.unit.MenuTransactionRulesTest"/>
+            <class name="vn.bsc.automation.unit.MarketOrderSessionRulesTest"/>
         </classes>
     </test>
     <!-- separate <test>: switches platform.name=iOS for its own classes, must not run in parallel with Android ones -->

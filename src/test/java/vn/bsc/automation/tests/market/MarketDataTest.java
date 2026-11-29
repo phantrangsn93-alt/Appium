@@ -21,7 +21,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-import static org.assertj.core.api.Assertions.assertThat;
 
 /** Thị trường: every tab / exchange filter / section must show data (empty => FAIL). Data: market_data.json. */
 @Epic("BSC Mobile Trading")

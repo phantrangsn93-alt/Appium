@@ -1,0 +1,69 @@
+{
+  "_comment": "CHỈ ĐỌC - các mục Menu không phải giao dịch tiền / màn tài khoản (khảo sát production 25/11/2026). screenChecks: giao dịch cần điều kiện trên tài khoản (quyền mua, đợt IPO, voucher, lệnh chờ xác nhận, HĐ khung cho vay) - mở màn, kiểm tra nhãn, danh sách trống => SKIP kèm lý do thực tế, có dữ liệu => SKIP yêu cầu khảo sát form. Không bao giờ gửi giao dịch.",
+  "screenChecks": [
+    {
+      "id": "TX09",
+      "menuItem": "CHO_VAY",
+      "title": "Cho vay",
+      "labels": ["Chuyển tiền cho vay", "Đăng ký HĐ khung", "Tiểu khoản", "Tạo mới"],
+      "tabs": [],
+      "header": "Ngày tạo khoản",
+      "emptyReason": "Chưa có khoản cho vay. Tạo mới cần đăng ký Hợp đồng khung (đồng ý điều khoản hợp đồng) - chờ chủ tài khoản quyết định",
+      "_note": "Số dư khả dụng / Số dư cho vay được vẽ nhưng không có trong cây giao diện"
+    },
+    {
+      "id": "TX11",
+      "menuItem": "DANG_KY_QUYEN_MUA",
+      "title": "Đăng ký quyền mua",
+      "labels": ["Tiểu khoản", "Mã CK", "KL mua tối đa", "Ngày hết hạn"],
+      "tabs": [],
+      "header": "Mã CK",
+      "emptyReason": "Không có quyền mua khả dụng trên tiểu khoản"
+    },
+    {
+      "id": "TX12",
+      "menuItem": "DANG_KY_MUA_CW_IPO",
+      "title": "Đăng ký mua chứng quyền IPO",
+      "labels": ["Tiểu khoản", "Danh sách IPO", "IPO đã đăng ký", "Mã CW IPO", "Số lượng phát hành", "Ngày hết hạn"],
+      "tabs": [],
+      "header": "Mã CW IPO",
+      "emptyReason": "Không có đợt chứng quyền IPO đang mở"
+    },
+    {
+      "id": "TX13",
+      "menuItem": "DANG_KY_VOUCHER",
+      "title": "Voucher",
+      "labels": ["Còn hiệu lực", "Nhận ưu đãi"],
+      "tabs": ["Còn hiệu lực", "Nhận ưu đãi"],
+      "header": "",
+      "emptyReason": "Không có voucher còn hiệu lực / ưu đãi để nhận"
+    },
+    {
+      "id": "TX14",
+      "menuItem": "XAC_NHAN_LENH_ONLINE",
+      "title": "Xác nhận lệnh Online",
+      "labels": ["Tiểu khoản", "Từ ngày", "Đến ngày", "Mã CK", "Ngày GD", "Giá", "KL", "Xác nhận tất cả", "Chọn lệnh"],
+      "tabs": [],
+      "header": "Ngày GD",
+      "emptyReason": "Không có lệnh chờ xác nhận trong ngày"
+    }
+  ],
+  "assetFigures": ["Giá trị tài sản ròng", "Lãi/lỗ trong ngày", "Tiền tại BSC", "Phải thu", "Chứng khoán", "Phải trả",
+    "Thặng dư ký quỹ", "Tỷ lệ ký quỹ hiện tại", "Hạn mức vay tối đa"],
+  "hotline": {
+    "labels": ["Hotline Miền Bắc", "Hotline Miền Nam"],
+    "minNumbers": 2
+  },
+  "external": [
+    {"id": "TC_HELP_02", "menuItem": "CHAT_TU_VAN_VIEN"},
+    {"id": "TC_HELP_03", "menuItem": "HUONG_DAN_SU_DUNG"},
+    {"id": "TC_HELP_04", "menuItem": "SO_TAY_GIAO_DICH"},
+    {"id": "TC_FEEDBACK_01", "menuItem": "Y_KIEN_DONG_GOP"},
+    {"id": "TC_MTRADER_01", "menuItem": "BSC_MTRADER"}
+  ],
+  "fundCertificates": {
+    "labels": ["Gợi ý cho bạn", "Khẩu vị", "Danh sách Chứng chỉ quỹ", "Đang nắm giữ", "Quỹ cổ phiếu", "Quỹ trái phiếu",
+      "Quỹ cân bằng", "Trang chủ", "Sổ lệnh", "Đặt lệnh", "Tiện ích", "Tài sản"],
+    "fundTypes": ["Quỹ cổ phiếu", "Quỹ trái phiếu", "Quỹ cân bằng"]
+  }
+}

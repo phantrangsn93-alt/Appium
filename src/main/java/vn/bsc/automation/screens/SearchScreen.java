@@ -3,6 +3,7 @@ package vn.bsc.automation.screens;
 import io.qameta.allure.Step;
 import org.openqa.selenium.By;
 import vn.bsc.automation.core.base.BaseScreen;
+import vn.bsc.automation.core.utils.GestureUtils;
 import vn.bsc.automation.core.utils.Locators;
 
 import java.time.Duration;
@@ -49,6 +50,9 @@ public class SearchScreen extends BaseScreen {
     @Step("Mở chi tiết mã {symbol}")
     public StockDetailScreen openStock(String symbol) {
         hideKeyboard();
+        if (!isStockResultVisible(symbol)) {
+            openCategory("Chứng khoán"); // the screen keeps the group used last (e.g. Tin tức): stock rows are under Chứng khoán
+        }
         tap(stockResult(symbol));
         return new StockDetailScreen().waitUntilLoaded();
     }
@@ -97,5 +101,17 @@ public class SearchScreen extends BaseScreen {
             return !out.isEmpty();
         }, timeout);
         return out;
+    }
+
+    /** Taps the first result whose label contains {@code text} (Chức năng results open the function itself). */
+    @Step("Tìm kiếm - mở kết quả \"{text}\"")
+    public void openResult(String text) {
+        hideKeyboard();
+        ContentInspector ci = new ContentInspector();
+        UiNode hit = ci.content().stream()
+                .filter(n -> n.clickable() && n.desc().contains(text) && !Arrays.asList(CATEGORIES).contains(n.desc()))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("Không có kết quả \"" + text + "\" để bấm"));
+        GestureUtils.tap(hit);
     }
 }

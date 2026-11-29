@@ -5,7 +5,6 @@ import org.openqa.selenium.By;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import vn.bsc.automation.core.config.AppConfig;
-import vn.bsc.automation.core.driver.DriverManager;
 import vn.bsc.automation.core.utils.Locators;
 import vn.bsc.automation.core.utils.ManualInput;
 import vn.bsc.automation.core.utils.WaitUtils;

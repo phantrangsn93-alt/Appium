@@ -2,10 +2,7 @@
 <!-- BỘ THỊ TRƯỜNG – BẢNG GIÁ (không giao dịch): Đăng nhập, Điều hướng, Thị trường, Bảng giá, Tìm kiếm, Chi tiết mã.
      Các chức năng Giao dịch (tab Giao dịch, Menu phải) nằm ở testng-transaction.xml. -->
 <suite name="BSC Thị trường – Bảng giá" verbose="1">
-    <listeners>
-        <listener class-name="vn.bsc.automation.listeners.TestListener"/>
-        <listener class-name="vn.bsc.automation.listeners.RetryTransformer"/>
-    </listeners>
+    <!-- listeners: registered for every run in src/test/resources/META-INF/services/org.testng.ITestNGListener -->
     <test name="Thị trường – Bảng giá" preserve-order="true">
         <classes>
             <class name="vn.bsc.automation.tests.navigation.NavigationTest"/>
