@@ -35,7 +35,7 @@ public final class WaitUtils {
         return DriverManager.getDriver();
     }
 
-    public static WebDriverWait waiter(Duration timeout) {
+    private static WebDriverWait waiter(Duration timeout) {
         WebDriverWait w = new WebDriverWait(driver(), timeout, POLLING);
         w.ignoring(StaleElementReferenceException.class);
         return w;
@@ -59,8 +59,12 @@ public final class WaitUtils {
      */
     private static ExpectedCondition<WebElement> onScreen(By by) {
         return d -> {
-            Dimension w = d.manage().window().getSize();
-            for (WebElement e : d.findElements(by)) {
+            List<WebElement> found = d.findElements(by);
+            if (found.isEmpty()) {
+                return null; // the common negative check: no extra round trip
+            }
+            Dimension w = vn.bsc.automation.core.driver.DeviceActions.windowSize();
+            for (WebElement e : found) {
                 Rectangle r = e.getRect();
                 if (r.getWidth() > 0 && r.getHeight() > 0 && r.getX() < w.getWidth() && r.getY() < w.getHeight()
                         && r.getX() + r.getWidth() > 0 && r.getY() + r.getHeight() > 0) {
@@ -105,10 +109,6 @@ public final class WaitUtils {
 
     public static List<WebElement> allPresent(By by, Duration timeout) {
         return waiter(timeout).until(ExpectedConditions.presenceOfAllElementsLocatedBy(by));
-    }
-
-    public static <T> T until(ExpectedCondition<T> condition, Duration timeout) {
-        return waiter(timeout).until(condition);
     }
 
     /**

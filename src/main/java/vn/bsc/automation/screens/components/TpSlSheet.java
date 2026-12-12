@@ -1,6 +1,7 @@
 package vn.bsc.automation.screens.components;
 
 import io.qameta.allure.Step;
+import vn.bsc.automation.core.driver.DeviceActions;
 import org.openqa.selenium.By;
 import vn.bsc.automation.core.base.BaseScreen;
 import vn.bsc.automation.core.utils.GestureUtils;
@@ -60,7 +61,7 @@ public class TpSlSheet extends BaseScreen {
     @Step("Đóng TP/SL")
     public void close() {
         // the Scrim covers the area above the sheet; tap near the top of the screen
-        Dimension s = driver().manage().window().getSize();
+        Dimension s = DeviceActions.windowSize();
         GestureUtils.tap(s.getWidth() / 2, s.getHeight() / 5);
     }
 

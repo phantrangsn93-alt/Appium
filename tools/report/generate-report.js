@@ -16,11 +16,14 @@ const path = require('path');
 const { execSync } = require('child_process');
 const {
   Document, Packer, Paragraph, TextRun, HeadingLevel, Table, TableRow, TableCell, WidthType, ShadingType,
-  AlignmentType, BorderStyle, Header, Footer, PageNumber, LevelFormat, PageBreak, TableOfContents
+  AlignmentType, BorderStyle, Header, Footer, PageNumber, LevelFormat, PageBreak, TableOfContents, ImageRun
 } = require('docx');
 
 // ------------------------------------------------------------------ args
 let metaFile = null, envOverride = null; // --meta <file>, --env <name>
+// --since <ISO date>: only Allure results started at/after it (allure-results keeps earlier runs too)
+// --last-shot: keep only each test case's LAST screenshot (final step) in HTML + a Word appendix
+let since = null, lastShot = false;
 const args = process.argv.slice(2);
 const inputs = [];
 let out = null, runTitle = null;
@@ -29,6 +32,8 @@ for (let i = 0; i < args.length; i++) {
   else if (args[i] === '--title') runTitle = args[++i];
   else if (args[i] === '--meta') metaFile = args[++i];
   else if (args[i] === '--env') envOverride = args[++i];
+  else if (args[i] === '--since') since = new Date(args[++i]);
+  else if (args[i] === '--last-shot') lastShot = true;
   else inputs.push(args[i]);
 }
 if (inputs.length === 0) inputs.push('target/surefire-reports/testng-results.xml');
@@ -75,6 +80,7 @@ function readAllure(dir) {
     const idM = desc.match(/^(TC_[A-Z0-9_.]+)/);
     const paramId = ((params[0] || '').match(/^([A-Z0-9_]+)\s*\[/) || [])[1];
     const started = r.start ? new Date(r.start) : null, stopped = r.stop ? new Date(r.stop) : null;
+    if (since && (!started || started < since)) continue;
     if (started && (!suiteStart || started < suiteStart)) suiteStart = started;
     if (stopped && (!suiteEnd || stopped > suiteEnd)) suiteEnd = stopped;
     const c = {
@@ -90,6 +96,12 @@ function readAllure(dir) {
       for (const st of node.steps || []) walk(st);
     };
     walk(r);
+    if (lastShot) {
+      // order by file time: walk() lists top-level attachments (the listener's end-of-test shot) before step ones
+      const shots = c.attachments.filter(a => a.type.startsWith('image/') && fs.existsSync(a.file))
+        .sort((x, y) => fs.statSync(x.file).mtimeMs - fs.statSync(y.file).mtimeMs);
+      c.attachments = c.attachments.filter(a => !a.type.startsWith('image/')).concat(shots.slice(-1));
+    }
     const key = `${cls}#${method}#${params.join('|')}`;
     const prev = cases.get(key);
     if (!prev || !prev.started || !c.started || c.started >= prev.started) cases.set(key, c);
@@ -168,11 +180,15 @@ const envFile = fs.existsSync('.env') ? fs.readFileSync('.env', 'utf8') : '';
 const envVal = k => ((envFile.match(new RegExp(`^${k}=(.*)$`, 'm')) || [])[1] || '').trim();
 const udid = envVal('DEVICE_UDID') || 'dabfffa4';
 const adb = `${process.env.ANDROID_HOME || envVal('ANDROID_HOME') || process.env.HOME + '/Library/Android/sdk'}/platform-tools/adb -s ${udid}`;
-const appVersion = (sh(`${adb} shell dumpsys package com.bsc.mobiletrading`).match(/versionName=(\S+)/) || [])[1] || 'không xác định';
-const model = sh(`${adb} shell getprop ro.product.model`) || 'không xác định';
-const android = sh(`${adb} shell getprop ro.build.version.release`) || '?';
+// meta.appVersion / meta.device / meta.tools override the adb probe (iOS runs: the Android phone is not the target)
+const appVersion = meta.appVersion
+  || (sh(`${adb} shell dumpsys package com.bsc.mobiletrading`).match(/versionName=(\S+)/) || [])[1] || 'không xác định';
+const model = meta.device ? '' : (sh(`${adb} shell getprop ro.product.model`) || 'không xác định');
+const android = meta.device ? '' : (sh(`${adb} shell getprop ro.build.version.release`) || '?');
 const environment = (envOverride || envVal('ENV') || 'sit').toUpperCase();
 const appium = sh('appium --version') || '3.9.0';
+const deviceText = meta.device || `${model} – Android ${android} (udid ${udid})`;
+const toolsText = meta.tools || `Appium ${appium} + UiAutomator2, Java 17, TestNG 7.11, Allure 2.29`;
 
 // ------------------------------------------------------------------ docx helpers
 const FONT = 'Arial';
@@ -263,8 +279,8 @@ const children = [
   h1('5. Môi trường kiểm thử'),
   kv([
     ['Môi trường', environment], ['Ứng dụng', `com.bsc.mobiletrading – phiên bản ${appVersion}`],
-    ['Thiết bị', `${model} – Android ${android} (udid ${udid})`],
-    ['Công cụ', `Appium ${appium} + UiAutomator2, Java 17, TestNG 7.11, Allure 2.29`],
+    ['Thiết bị', deviceText],
+    ['Công cụ', toolsText],
     ['Dữ liệu kiểm thử', 'testdata/orders.csv, order_actions.csv, login.json, search.json']
   ]),
 
@@ -305,6 +321,27 @@ const children = [
   table([40, 30, 30], ['Vai trò', 'Họ tên / Chữ ký', 'Ngày'], meta.approvers.map(a => [a, '', '']))
 ];
 
+// --last-shot: appendix with each test case's final-step screenshot
+function pngSize(buf) { // IHDR: width/height at bytes 16..23 (PNG only)
+  return buf.length > 24 && buf.toString('ascii', 1, 4) === 'PNG' ? { w: buf.readUInt32BE(16), h: buf.readUInt32BE(20) } : null;
+}
+if (lastShot) {
+  children.push(new Paragraph({ children: [new PageBreak()] }), h1('Phụ lục A. Ảnh chụp bước cuối của từng test case'));
+  list.forEach((c, i) => {
+    const shot = (c.attachments || []).find(a => a.type === 'image/png');
+    children.push(new Paragraph({ keepNext: true, spacing: { before: 200, after: 60 }, children: [
+      new TextRun({ text: `${i + 1}. ${c.id} – ${c.name}  `, bold: true, font: FONT }),
+      new TextRun({ text: STATUS_VI[c.status] || c.status, bold: true, color: COLORS[c.status], font: FONT })] }));
+    if (c.message) children.push(p(c.message, { color: '555555' }));
+    if (!shot) { children.push(p('Không có ảnh chụp cho test case này.', { color: '888888' })); return; }
+    const data = fs.readFileSync(shot.file);
+    const size = pngSize(data) || { w: 1206, h: 2622 };
+    const width = 200;
+    children.push(new Paragraph({ children: [new ImageRun({ type: 'png', data,
+      transformation: { width, height: Math.round(width * size.h / size.w) } })] }));
+  });
+}
+
 const doc = new Document({
   creator: meta.preparedBy, title: 'Báo cáo tổng kết kiểm thử', description: meta.project,
   styles: {
@@ -333,7 +370,7 @@ const doc = new Document({
 fs.mkdirSync(path.dirname(out), { recursive: true });
 const html = require('./html-report')({
   meta, list, byModule, total, pass, fail, skip, executed, executedPct, passPct, totalDuration, suiteStart, suiteEnd,
-  exitRows, exitMet, conclusion, environment, appVersion, model, android, udid, appium, stamp, runTitle, outDir,
+  exitRows, exitMet, conclusion, environment, appVersion, model, android, udid, appium, deviceText, toolsText, stamp, runTitle, outDir,
   statusVi: STATUS_VI, pct, fmtDur, viDate, now
 });
 Packer.toBuffer(doc).then(buf => {

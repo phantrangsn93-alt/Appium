@@ -64,11 +64,6 @@ public class StatementScreen extends MenuTargetScreen {
         pick(dateFields().get(0), date);
     }
 
-    @Step("Đến ngày = {date}")
-    public void setTo(LocalDate date) {
-        pick(dateFields().get(1), date);
-    }
-
     private void pick(UiNode field, LocalDate date) {
         GestureUtils.tap(field);
         DatePicker picker = new DatePicker();
@@ -107,9 +102,15 @@ public class StatementScreen extends MenuTargetScreen {
     /** Statement rows (first line = date) visible on the screen. */
     public List<List<String>> rowsOnScreen() {
         List<List<String>> out = new ArrayList<>();
+        int top; // rows start under the date filters; once scrolled past them, every dated row counts
+        try {
+            top = dateFields().get(0).y() + 80;
+        } catch (AssertionError scrolledPastFilters) {
+            top = 0;
+        }
         for (UiNode n : UiNode.snapshot(driver().getPageSource())) {
             String[] parts = n.desc().split("\n");
-            if (parts.length >= 2 && DATE.matcher(parts[0].trim()).matches() && n.y() > dateFields().get(0).y() + 80) {
+            if (parts.length >= 2 && DATE.matcher(parts[0].trim()).matches() && n.y() > top) {
                 List<String> r = new ArrayList<>();
                 for (String p : parts) {
                     r.add(p.trim());

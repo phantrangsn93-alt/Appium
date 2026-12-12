@@ -24,7 +24,9 @@ import vn.bsc.automation.screens.components.ActionSheet;
 import vn.bsc.automation.screens.components.AlertDialog;
 import vn.bsc.automation.screens.components.AppHeader;
 
+import vn.bsc.automation.core.utils.WaitUtils;
 import java.time.Duration;
+import java.util.List;
 import java.time.LocalTime;
 import java.util.Map;
 import java.util.Set;
@@ -58,7 +60,10 @@ public class MenuTransactionTest extends LoggedInBaseTest {
         // menu.tx.file: e.g. config-prod uses menu_transactions_prod.csv (10,000 VND)
         String file = ConfigReader.get("menu.tx.file", "testdata/menu_transactions.csv");
         String include = ConfigReader.get("menu.tx.include", ".*"); // regex on id
-        return MenuTransactionCase.load(file).stream().filter(c -> c.id().matches(include))
+        // disabled rows (UAT: TX09, TX11-14) are screen checks of MenuScreenCheckTest - not run here, so the report
+        // does not list them twice as SKIP
+        return MenuTransactionCase.load(file).stream().filter(MenuTransactionCase::enabled)
+                .filter(c -> c.id().matches(include))
                 .map(c -> new Object[]{c}).toArray(Object[][]::new);
     }
 
@@ -83,9 +88,6 @@ public class MenuTransactionTest extends LoggedInBaseTest {
     @Test(dataProvider = "tx", groups = {"menu", "real-transaction"})
     @Description("Giao dịch trong Menu theo testdata/menu_transactions.csv")
     public void menuTransaction(MenuTransactionCase c) {
-        if (!c.enabled()) {
-            throw new SkipException(c.note().isBlank() ? "Tắt trong dữ liệu" : c.note());
-        }
         if (!AppConfig.orderSubmitEnabled()) {
             throw new SkipException("Giao dịch thật đang khoá (order.submit.enabled=false)");
         }
@@ -113,13 +115,18 @@ public class MenuTransactionTest extends LoggedInBaseTest {
         form.submit();
         Outcome out = resultReader.readResult(null);
         Allure.addAttachment("Kết quả", out.message());
+        if (out.success()) {
+            // log every transaction the app ACCEPTED, even one the rules expected to be refused (06/12/2026: TX01
+            // succeeded after 19:00 -> FAIL here, but it moved real money and must still be found in the statement)
+            TransactionLog.succeeded(c, receiver, sender, symbol);
+        }
 
         if (expectedRefusal(c, before, out)) {
             return; // the app refused as it should (owner rules 25/11/2026)
         }
         assertThat(OrderResultReader.isSystemError(out.message())).as("[%s] Lỗi hệ thống: %s", c.id(), out.message()).isFalse();
         assertThat(out.success()).as("[%s] Giao dịch thành công. Hệ thống trả: '%s'", c.id(), out.message()).isTrue();
-        TransactionLog.succeeded(c, receiver, sender, symbol); // statements checked by PostTransactionCheckTest
+        // logged above (statements checked by PostTransactionCheckTest)
         checkBalanceMoved(c, before, symbol);
     }
 
@@ -137,8 +144,14 @@ public class MenuTransactionTest extends LoggedInBaseTest {
         }
         // sending / receiving sub-accounts from config (empty = the form's defaults)
         selectConfigured(form, "menu.tx.from.subaccount", FROM_LABELS);
+        if (isStock(c)) {
+            // BA 12/12/2026: stock transfer FROM a sub-account that holds stock (MR90_BSC held none -> TX10 failed)
+            selectConfigured(form, "menu.tx.stock.from.subaccount", FROM_LABELS);
+        }
         if (receiving && ("CHUYEN_TIEN_NOI_BO".equals(c.option()) || isStock(c))) {
-            selectConfigured(form, "menu.tx.to.subaccount", "Tiểu khoản nhận", "Tiểu khoản đích", "Đến tiểu khoản");
+            String key = isStock(c) && ConfigReader.get("menu.tx.stock.to.subaccount") != null
+                    ? "menu.tx.stock.to.subaccount" : "menu.tx.to.subaccount";
+            selectConfigured(form, key, "Tiểu khoản nhận", "Tiểu khoản đích", "Đến tiểu khoản");
         }
         if (BIDV.contains(c.option())) {
             // Phong / giải toả tiền BIDV: on the ordinary sub-account (others: "Trạng thái corebank ... không hợp lệ")
@@ -164,7 +177,15 @@ public class MenuTransactionTest extends LoggedInBaseTest {
         if (symbol != null) {
             again.pickHeldSymbol(symbol);
         }
-        Map.Entry<String, Long> after = balance(again, c, symbol);
+        // the form loads its balances a moment after the sub-account is picked (TX08 12/12/2026: read 2 s after the
+        // pick -> nothing yet, while the screenshot right after showed "Số tiền có thể giải toả 35,359")
+        String key = before.getKey();
+        List<Map.Entry<String, Long>> read = new java.util.ArrayList<>(java.util.Collections.singletonList(null));
+        WaitUtils.condition(() -> {
+            read.set(0, balance(again, c, symbol));
+            return read.get(0) != null && read.get(0).getKey().equals(key);
+        }, Duration.ofSeconds(10));
+        Map.Entry<String, Long> after = read.get(0);
         long amount = Long.parseLong(c.amount());
         AllureUtils.attachScreenshot(c.id() + " - form sau giao dịch");
         Allure.addAttachment(before.getKey() + " (trước -> sau)", String.format("%,d -> %s", before.getValue(),

@@ -21,8 +21,4 @@ public class NotificationScreen extends BaseScreen {
     public boolean isTabSelected(String name) {
         return isSelected(Locators.tab(name));
     }
-
-    public boolean isTabVisible(String name) {
-        return isVisible(Locators.tab(name));
-    }
 }

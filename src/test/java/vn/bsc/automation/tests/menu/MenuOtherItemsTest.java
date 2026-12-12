@@ -8,7 +8,6 @@ import io.qameta.allure.Feature;
 import io.qameta.allure.Severity;
 import io.qameta.allure.SeverityLevel;
 import org.assertj.core.api.SoftAssertions;
-import org.testng.SkipException;
 import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 import vn.bsc.automation.base.MenuSequenceBaseTest;
@@ -78,7 +77,7 @@ public class MenuOtherItemsTest extends MenuSequenceBaseTest {
 
     @Test(groups = {"regression", "readonly"}, priority = 2)
     @Severity(SeverityLevel.MINOR)
-    @Description("TC_INFO_01 - Menu > Thông tin phần mềm: hiện dòng phiên bản dạng Version x.y.z")
+    @Description("TC_INFO_04 - Menu > Thông tin phần mềm: hiện dòng phiên bản dạng Version x.y.z")
     public void softwareVersionShown() {
         MenuScreen menu = new MenuScreen();
         menu.waitUntilLoaded();
@@ -86,7 +85,7 @@ public class MenuOtherItemsTest extends MenuSequenceBaseTest {
         Optional<String> version = menu.versionText();
         AllureUtils.attachScreenshot("Thông tin phần mềm");
         version.ifPresent(v -> Allure.addAttachment("Phiên bản", v));
-        assertThat(version).as("[TC_INFO_01] Có dòng \"Version x.y.z\" sau khi bấm Thông tin phần mềm").isPresent();
+        assertThat(version).as("[TC_INFO_04] Có dòng \"Version x.y.z\" sau khi bấm Thông tin phần mềm").isPresent();
     }
 
     @Test(groups = {"regression", "readonly"}, priority = 3)
@@ -118,19 +117,27 @@ public class MenuOtherItemsTest extends MenuSequenceBaseTest {
 
     @Test(groups = {"regression", "readonly"}, dataProvider = "external", priority = 4)
     @Severity(SeverityLevel.MINOR)
-    @Description("TC_HELP / TC_FEEDBACK - Mục mở trang web ngoài app: chọn Chrome, trang tải được, quay lại app (không gửi gì)")
+    @Description("TC_HELP / TC_FEEDBACK - Mục mở trang web ngoài app: Android chọn Chrome / iOS Safari hoặc trình duyệt"
+            + " trong app, trang tải được, quay lại app (không gửi gì)")
     public void externalEntryOpensWebPage(String id, MenuItem item) {
-        requireAndroid();
         open(item);
-        ExternalBrowser.Page page = ExternalBrowser.awaitPage(id);
-        String opened = page.url().isBlank() ? page.packageName() : page.url();
-        AllureUtils.attachScreenshot(id + " - " + item.label + " (" + opened + ")");
-        Allure.addAttachment("Trang đã mở", opened);
-        ExternalBrowser.backToApp();
+        ExternalBrowser.Page page;
+        try {
+            page = ExternalBrowser.awaitPage(id);
+            String opened = page.url().isBlank() ? page.packageName() : page.url();
+            AllureUtils.attachScreenshot(id + " - " + item.label + " (" + opened + ")");
+            Allure.addAttachment("Trang đã mở", opened);
+        } finally {
+            ExternalBrowser.backToApp(); // never leave the browser in front (iOS: the next test would stop safely)
+        }
+        String browser = Platform.ios() ? "Safari / trình duyệt trong app" : "Chrome";
         SoftAssertions soft = new SoftAssertions();
-        soft.assertThat(page.leftApp()).as("[%s] %s mở ra ngoài app", id, item.label).isTrue();
-        soft.assertThat(page.inChrome()).as("[%s] %s mở được bằng Chrome (đang mở: %s)", id, item.label, page.packageName()).isTrue();
-        soft.assertThat(page.url()).as("[%s] %s: Chrome đã tải trang", id, item.label).isNotBlank();
+        if (!Platform.ios()) { // iOS may show the page in an in-app browser without leaving the app
+            soft.assertThat(page.leftApp()).as("[%s] %s mở ra ngoài app", id, item.label).isTrue();
+        }
+        soft.assertThat(page.inBrowser()).as("[%s] %s mở được bằng %s (đang mở: %s)", id, item.label, browser,
+                page.packageName()).isTrue();
+        soft.assertThat(page.url()).as("[%s] %s: %s đã tải trang", id, item.label, browser).isNotBlank();
         soft.assertThat(page.errorPage()).as("[%s] %s: trang web không báo lỗi (%s)", id, item.label, page.url()).isFalse();
         soft.assertAll();
     }
@@ -139,7 +146,6 @@ public class MenuOtherItemsTest extends MenuSequenceBaseTest {
     @Severity(SeverityLevel.MINOR)
     @Description("TC_HELP_05 - Menu > Hỗ trợ > Mạng lưới: mở bản đồ mạng lưới; hỏi quyền vị trí thì từ chối")
     public void networkOpens() {
-        requireAndroid();
         open(MenuItem.MANG_LUOI);
         NetworkScreen network = new NetworkScreen();
         String front = network.frontPackage();
@@ -168,11 +174,5 @@ public class MenuOtherItemsTest extends MenuSequenceBaseTest {
             soft.assertThat(list.empty()).as("[TC_CCQ_01] %s có danh sách quỹ (%s)", type, list.countLine()).isFalse();
         }
         soft.assertAll();
-    }
-
-    private static void requireAndroid() {
-        if (Platform.ios()) {
-            throw new SkipException("Kiểm tra ứng dụng bên ngoài chỉ chạy trên Android (gói đang mở)");
-        }
     }
 }

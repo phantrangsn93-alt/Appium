@@ -29,12 +29,4 @@ public final class TestDataReader {
             }
         });
     }
-
-    public static <T> T read(String fileName, String node, Class<T> type) {
-        try {
-            return MAPPER.treeToValue(read(fileName).get(node), type);
-        } catch (IOException e) {
-            throw new IllegalStateException("Cannot map " + fileName + "#" + node, e);
-        }
-    }
 }

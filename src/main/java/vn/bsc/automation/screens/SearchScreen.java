@@ -57,14 +57,6 @@ public class SearchScreen extends BaseScreen {
         return new StockDetailScreen().waitUntilLoaded();
     }
 
-    public boolean isCategoryVisible(String category) {
-        return isVisible(Locators.a11y(category));
-    }
-
-    public String getInputText() {
-        return getText(input);
-    }
-
     @Step("Tìm kiếm - nhóm {category}")
     public SearchScreen openCategory(String category) {
         if (!new ContentInspector().tapVisible(category)) {

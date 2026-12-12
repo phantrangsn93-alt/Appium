@@ -49,8 +49,4 @@ public record PriceSpec(Base base, BigDecimal delta) {
         }
         return baseValue.add(delta);
     }
-
-    public boolean needsHint() {
-        return base == Base.HINT;
-    }
 }

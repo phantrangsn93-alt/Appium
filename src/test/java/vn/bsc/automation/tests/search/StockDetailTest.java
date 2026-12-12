@@ -46,9 +46,30 @@ public class StockDetailTest extends LoggedInBaseTest {
         return out;
     }
 
+    /** The tests run in order on ONE detail screen (no search per test); only TC_STOCK_05 leaves it (order form). */
+    @Override
+    protected boolean keepScreenBetweenTests() {
+        return true;
+    }
+
+    /** The detail screen of the symbol, on Tổng quan: reused when it is still shown, else searched from a main screen. */
     private StockDetailScreen open() {
         String symbol = data().get("symbol").asText();
+        StockDetailScreen shown = new StockDetailScreen();
+        if (shown.isDisplayed(Duration.ofSeconds(2)) && shownSymbol(shown).equals(symbol)) {
+            shown.openTab(StockDetailScreen.TABS[0]); // TC_STOCK_03 leaves the last tab selected
+            return shown;
+        }
+        goToMainScreen();
         return navigator.openSearch().openCategory("Chứng khoán").searchFresh(symbol).openStock(symbol);
+    }
+
+    private static String shownSymbol(StockDetailScreen s) {
+        try {
+            return s.getHeader().split("\n")[0].trim();
+        } catch (RuntimeException | AssertionError e) {
+            return "";
+        }
     }
 
     @Test(groups = {"regression", "stock"}, priority = 1)

@@ -46,10 +46,6 @@ public final class DevicePool {
     private DevicePool() {
     }
 
-    public static int size() {
-        return FREE.size() + (CURRENT.get() != null ? 1 : 0);
-    }
-
     /** Blocks until a device is free (max 60 min). */
     public static Device acquire() {
         try {

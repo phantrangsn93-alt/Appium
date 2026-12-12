@@ -164,11 +164,6 @@ public abstract class BaseScreen {
         }
     }
 
-    protected boolean isChecked(By by) {
-        // iOS: Flutter maps the checked state of radios/checkboxes to the selected trait
-        return Boolean.parseBoolean(find(by).getAttribute(Platform.checkedAttr()));
-    }
-
     public void hideKeyboard() {
         DeviceActions.hideKeyboard();
     }

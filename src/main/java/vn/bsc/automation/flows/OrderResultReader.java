@@ -87,7 +87,9 @@ public class OrderResultReader {
             }
             String t = nodes.stream().map(UiNode::label)
                     .filter(x -> x != null && x.length() < 200 && RESULT_TEXT.matcher(x).matches()).findFirst().orElse(null);
-            if (t == null) {
+            if (t == null && !vn.bsc.automation.core.config.Platform.ios()) {
+                // Android Toasts only: on iOS the query (//XCUIElementTypeNone) never matches but costs a full tree
+                // walk per poll round
                 t = toastText();
             }
             if (t != null) {

@@ -3,6 +3,7 @@ package vn.bsc.automation.screens.components;
 import org.openqa.selenium.By;
 import vn.bsc.automation.core.base.BaseScreen;
 import vn.bsc.automation.core.config.AppConfig;
+import vn.bsc.automation.core.config.Platform;
 import vn.bsc.automation.core.utils.AllureUtils;
 import vn.bsc.automation.core.utils.Locators;
 import vn.bsc.automation.core.utils.ManualInput;
@@ -44,8 +45,14 @@ public class OrderConfirmDialog extends BaseScreen {
     }
 
     public void attachEvidence(String label) {
+        attachEvidence(label, driver().getPageSource());
+    }
+
+    /** Screenshot + the page source already read (returned NFC-normalised for the caller's checks). */
+    private String attachEvidence(String label, String src) {
         AllureUtils.attachScreenshot("Xác nhận lệnh - " + label);
-        AllureUtils.attachPageSource("Xác nhận lệnh - " + label + " (page source)");
+        AllureUtils.attachPageSource("Xác nhận lệnh - " + label + " (page source)", src);
+        return nfc(src);
     }
 
     /**
@@ -54,9 +61,14 @@ public class OrderConfirmDialog extends BaseScreen {
      * for the session) only "Xác nhận" is tapped.
      */
     public void enterPinAndConfirm(String context) {
-        attachEvidence(context);
+        String src = attachEvidence(context, driver().getPageSource());
         String pin = AppConfig.orderPin();
-        if (pin != null) {
+        if (pin == null && src.contains("Đã xác thực") && !OTP_MARKER.matcher(src).find()
+                && !src.contains("SecureTextField") && !src.contains("android.widget.EditText")) {
+            // decided from the ONE source already read (19/19 sheets of 06/12/2026 showed "Đã xác thực"):
+            // no 4 s OTP poll + 2 s PIN-field wait
+            log.info("Đã xác thực - bấm Xác nhận luôn: {}", context);
+        } else if (pin != null) {
             if (isVisible(pinField, Duration.ofSeconds(3))) {
                 log.info("Nhập PIN tự động (từ .env) cho: {}", context); // never log the PIN itself
                 typePin(pin, context);
@@ -104,19 +116,24 @@ public class OrderConfirmDialog extends BaseScreen {
         }
     }
 
-    /** OTP step on the sheet: the channel picker is open, or a "Lấy OTP" button is shown. */
+    /**
+     * OTP step markers: the channel picker, the "Lấy OTP" button, or the selected channel field ("SMS-OTP" ...).
+     * After the tester picks a channel the code is sent at once and "Lấy OTP" is replaced by a countdown
+     * ("00:51"), so the channel field is the only marker left (iOS prod 06/12/2026: missing it made the test tap
+     * "Xác nhận" with an empty OTP field).
+     */
+    private static final Pattern OTP_MARKER = Pattern.compile(
+            "Chọn kênh nhận mã|Lấy OTP|Lấy mã OTP|Nhập OTP|(?:SMS|Zalo|Viber|Smart)-OTP");
+
+    /** OTP step on the sheet (see {@link #OTP_MARKER}). */
     private boolean otpRequired() {
         // the OTP step can render a moment after the sheet; labels mix NFC/NFD forms -> normalize the raw source
         // (the picker / "Lấy OTP" nodes are not always kept by UiNode's filters on iOS)
-        return WaitUtils.condition(() -> {
-            String src = nfc(driver().getPageSource());
-            return src.contains("Chọn kênh nhận mã") || src.contains("Lấy OTP") || src.contains("Lấy mã OTP");
-        }, Duration.ofSeconds(4));
+        return WaitUtils.condition(this::otpOnScreen, Duration.ofSeconds(4));
     }
 
     private boolean otpOnScreen() {
-        String src = nfc(driver().getPageSource());
-        return src.contains("Chọn kênh nhận mã") || src.contains("Lấy OTP") || src.contains("Lấy mã OTP");
+        return OTP_MARKER.matcher(nfc(driver().getPageSource())).find();
     }
 
     private static String nfc(String s) {
@@ -219,9 +236,20 @@ public class OrderConfirmDialog extends BaseScreen {
 
     /** Closes the confirmation sheet without confirming (chevron at its top-right, else Back). */
     public void dismiss() {
-        if (isDisplayed(Duration.ofMillis(500))) {
-            pressBack();
+        if (!isDisplayed(Duration.ofMillis(500))) {
+            return;
         }
+        if (Platform.ios()) {
+            // iOS has no Back for a bottom sheet: tap its chevron, drawn at the right end of the title row
+            // (12/12/2026: after "OMS-Không đủ sức mua" + "Đóng" the modify sheet stayed open and blocked the test)
+            WebElement t = find(title);
+            org.openqa.selenium.Rectangle r = t.getRect();
+            GestureUtils.tap((int) (DeviceActions.windowSize().width * 0.935), r.getY() + r.getHeight() / 2);
+            if (WaitUtils.waitInvisible(title, Duration.ofSeconds(3))) {
+                return;
+            }
+        }
+        pressBack();
     }
 
     private boolean isPinTyped() {

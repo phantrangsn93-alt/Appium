@@ -15,6 +15,7 @@
         <classes>
             <class name="vn.bsc.automation.unit.IosPlatformTest"/>
             <class name="vn.bsc.automation.unit.OrderResultMessageTest"/>
+            <class name="vn.bsc.automation.unit.RetryPolicyTest"/>
         </classes>
     </test>
 </suite>

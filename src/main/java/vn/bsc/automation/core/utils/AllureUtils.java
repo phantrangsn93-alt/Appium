@@ -32,7 +32,14 @@ public final class AllureUtils {
             return;
         }
         try {
-            String xml = DriverManager.getDriver().getPageSource();
+            attachPageSource(name, DriverManager.getDriver().getPageSource());
+        } catch (Exception ignored) {
+        }
+    }
+
+    /** Attaches a page source the caller already read (no second read of the screen). */
+    public static void attachPageSource(String name, String xml) {
+        try {
             Allure.addAttachment(name, "text/xml", new ByteArrayInputStream(xml.getBytes(StandardCharsets.UTF_8)), ".xml");
         } catch (Exception ignored) {
         }

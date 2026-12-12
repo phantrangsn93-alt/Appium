@@ -18,14 +18,6 @@ public class ActionSheet extends BaseScreen {
         return closeButton;
     }
 
-    public boolean hasTitle(String title) {
-        return isVisible(Locators.a11y(title));
-    }
-
-    public boolean hasOption(String label) {
-        return isVisible(option(label));
-    }
-
     @Step("Chọn: {label}")
     public void choose(String label) {
         tap(option(label));

@@ -23,8 +23,6 @@ import vn.bsc.automation.core.utils.WaitUtils;
  * Keys expose their label as content-desc; the backspace key has none (bottom-right key).
  */
 public class NumericKeypad extends BaseScreen {
-
-    private final By closeKey = Locators.a11y("Đóng");
     private final By digitKey = Locators.a11y("5");
 
     @Override
@@ -32,29 +30,75 @@ public class NumericKeypad extends BaseScreen {
         return digitKey;
     }
 
-    /** Clears the current value then types {@code value} (e.g. "7.08", "150"), then closes the keypad. */
+    /** Clears the current value (12 backspaces: length unknown) then types {@code value}, then closes the keypad. */
     public void enter(String value) {
-        clear();
-        for (char ch : value.toCharArray()) {
-            tap(Locators.a11y(String.valueOf(ch)));
-        }
-        close();
+        enter(value, CLEAR_TAPS);
     }
 
+    /**
+     * Clears {@code clearTaps} characters then types {@code value}, then closes the keypad. The caller passes the
+     * length of the value on the form + 1 (06/12/2026: 12 blind backspaces cost ~10 s per field on iOS).
+     * All keys (digits, backspace, "Đóng") are located from ONE page source and tapped by coordinates - one request
+     * per key: batching them in one actions request dropped keys ("100" -> "10,010"), and finding each key again
+     * cost 3-4 round trips per key on iOS. The caller reads the field back.
+     */
+    public void enter(String value, int clearTaps) {
+        List<UiNode> nodes = UiNode.snapshot(driver().getPageSource());
+        UiNode backspace = backspace(nodes);
+        List<UiNode> keys = new java.util.ArrayList<>();
+        for (char c : value.toCharArray()) {
+            UiNode key = key(nodes, String.valueOf(c));
+            if (key == null) { // unexpected layout: locate key by key (the slow, proven path)
+                clear(Math.max(1, Math.min(clearTaps, CLEAR_TAPS)));
+                for (char k : value.toCharArray()) {
+                    tap(Locators.a11y(String.valueOf(k)));
+                }
+                close();
+                return;
+            }
+            keys.add(key);
+        }
+        for (int i = 0; i < Math.max(1, Math.min(clearTaps, CLEAR_TAPS)); i++) {
+            tapCenterOf(backspace);
+        }
+        keys.forEach(this::tapCenterOf);
+        close(closeKey(nodes));
+    }
+
+    /** The clickable key labelled {@code label} (the lowest one: the keypad sits at the bottom); null when absent. */
+    private static UiNode key(List<UiNode> nodes, String label) {
+        return nodes.stream().filter(n -> label.equals(n.desc()) && n.clickable())
+                .max(Comparator.comparingInt(UiNode::y)).orElse(null);
+    }
+
+    /** The keypad's "Đóng" is the LOWEST one: other "Đóng" (e.g. a sheet closed earlier) may linger in the tree. */
+    private static UiNode closeKey(List<UiNode> nodes) {
+        return nodes.stream().filter(n -> "Đóng".equals(n.desc())).max(Comparator.comparingInt(UiNode::y)).orElse(null);
+    }
+
+    private static final int CLEAR_TAPS = 12;
+
     public void clear() {
-        UiNode backspace = backspace(); // locate once (1 page-source call), then tap repeatedly
-        for (int i = 0; i < 12; i++) {
+        clear(CLEAR_TAPS);
+    }
+
+    /** {@code taps} backspaces (located once: 1 page-source call). */
+    private void clear(int taps) {
+        UiNode backspace = backspace();
+        for (int i = 0; i < taps; i++) {
             tapCenterOf(backspace);
         }
     }
 
     /** Closes the keypad and waits until it is gone (while closing it still hides the form's semantics). */
     public void close() {
+        close(null);
+    }
+
+    /** {@code known}: the "Đóng" key from a snapshot already read (first try without reading the page again). */
+    private void close(UiNode known) {
         for (int i = 0; i < 3; i++) {
-            // the keypad's "Đóng" is the LOWEST one: other "Đóng" (e.g. a sheet closed earlier) may linger in the tree
-            UiNode close = UiNode.snapshot(driver().getPageSource()).stream()
-                    .filter(n -> "Đóng".equals(n.desc()))
-                    .max(Comparator.comparingInt(UiNode::y)).orElse(null);
+            UiNode close = i == 0 && known != null ? known : closeKey(UiNode.snapshot(driver().getPageSource()));
             if (close == null) {
                 return;
             }
@@ -68,7 +112,10 @@ public class NumericKeypad extends BaseScreen {
 
     /** Backspace = right-most key of the lowest key row (no content-desc). */
     private UiNode backspace() {
-        List<UiNode> nodes = UiNode.snapshot(driver().getPageSource());
+        return backspace(UiNode.snapshot(driver().getPageSource()));
+    }
+
+    private static UiNode backspace(List<UiNode> nodes) {
         int digit0Y = nodes.stream().filter(n -> "0".equals(n.desc()) && n.clickable())
                 .mapToInt(UiNode::y).max().orElseThrow(() -> new AssertionError("Keypad not shown"));
         return nodes.stream()

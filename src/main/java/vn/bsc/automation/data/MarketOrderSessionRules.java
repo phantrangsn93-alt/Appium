@@ -29,6 +29,12 @@ public final class MarketOrderSessionRules {
     /** End-of-day batch refusal ("Hệ thống đã chuyển trạng thái ngừng giao dịch để xử lý các công việc cuối ngày!"). */
     public static final Pattern BATCH_MESSAGE = Pattern.compile("(?i)ngừng giao dịch|cuối ngày|chưa mở cửa");
 
+    /**
+     * Outcome text when the app keeps "Xác nhận" LOCKED on the confirmation sheet (no message). BA 12/12/2026: for
+     * MTL / MOK / MAK outside the continuous session this IS the expected refusal (PASS).
+     */
+    public static final String CONFIRM_LOCKED = "Hệ thống không cho xác nhận lệnh (nút Xác nhận bị khoá)";
+
     private MarketOrderSessionRules() {
     }
 
@@ -53,5 +59,10 @@ public final class MarketOrderSessionRules {
 
     public static boolean isInvalidSessionMessage(String message) {
         return message != null && INVALID_SESSION_MESSAGE.matcher(message).find();
+    }
+
+    /** Refusal of an order type outside its session: "Phiên không hợp lệ" message or a locked "Xác nhận". */
+    public static boolean isSessionRefusal(String message) {
+        return isInvalidSessionMessage(message) || CONFIRM_LOCKED.equals(message);
     }
 }

@@ -102,8 +102,8 @@ dl.kv{display:grid;grid-template-columns:minmax(140px,220px) 1fr;gap:6px 16px;ma
 <h2>4. Phương pháp kiểm thử</h2><div class="card"><dl class="kv"><dt>Cấp độ</dt><dd>${esc(d.meta.testLevel)}</dd><dt>Loại</dt><dd>${esc(d.meta.testType)}</dd></dl></div>${li(d.meta.approach)}
 <h2>5. Môi trường kiểm thử</h2><div class="card"><dl class="kv">
 <dt>Môi trường</dt><dd>${esc(d.environment)}</dd><dt>Ứng dụng</dt><dd>com.bsc.mobiletrading – ${esc(d.appVersion)}</dd>
-<dt>Thiết bị</dt><dd>${esc(d.model)} – Android ${esc(d.android)} (udid ${esc(d.udid)})</dd>
-<dt>Công cụ</dt><dd>Appium ${esc(d.appium)} + UiAutomator2, Java 17, TestNG 7.11, Allure 2.29</dd></dl></div>
+<dt>Thiết bị</dt><dd>${esc(d.deviceText)}</dd>
+<dt>Công cụ</dt><dd>${esc(d.toolsText)}</dd></dl></div>
 
 <h2>6. Kết quả kiểm thử</h2><h3>6.1 Tổng hợp theo chức năng</h3>
 <div class="tbl"><table><thead><tr><th>Chức năng</th><th class="num">Tổng</th><th class="num">Đạt</th><th class="num">Không đạt</th><th class="num">Bỏ qua</th><th>Tỷ lệ đạt</th><th class="num">Thời lượng</th></tr></thead><tbody>${moduleRows}</tbody></table></div>

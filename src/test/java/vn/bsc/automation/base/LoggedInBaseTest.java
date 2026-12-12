@@ -25,6 +25,11 @@ public abstract class LoggedInBaseTest extends BaseTest {
         if (keepScreenBetweenTests()) {
             return; // e.g. menu transactions run one after another from the open menu
         }
+        goToMainScreen();
+    }
+
+    /** Back to a main screen (bottom navigation shown) closing dialogs; logs in again if the session was lost. */
+    protected void goToMainScreen() {
         AlertDialog dialog = new AlertDialog();
         BottomNavBar nav = new BottomNavBar();
         for (int i = 0; i < 3; i++) {

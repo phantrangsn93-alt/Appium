@@ -28,6 +28,10 @@ import vn.bsc.automation.flows.OrderResultReader;
 import vn.bsc.automation.flows.OrderFlow.Outcome;
 import vn.bsc.automation.screens.OrderBookScreen;
 import vn.bsc.automation.screens.OrderFormScreen;
+import vn.bsc.automation.screens.PortfolioScreen;
+import vn.bsc.automation.screens.components.OrderConfirmDialog;
+import vn.bsc.automation.core.utils.Locators;
+import vn.bsc.automation.core.utils.WaitUtils;
 
 import org.assertj.core.api.SoftAssertions;
 
@@ -127,8 +131,50 @@ public class ExcelOrderTest extends LoggedInBaseTest {
     private Long sellAvailableBefore;
 
     /** Normal (not conditional) sell orders of stocks are checked against Danh mục. */
+    /** Balance before a conditional order, read on the reference form (null = not read). */
+    private Long conditionalBalanceBefore;
+
     private static boolean sellChecksPortfolio(OrderCase c) {
         return c.side() == OrderCase.Side.SELL && !c.inConditionalBook() && !"DERIVATIVE".equals(c.exchange());
+    }
+
+    /**
+     * Danh mục of the order's OWN sub-account (12/12/2026: it was read on whatever sub-account was selected - MR90_BSC,
+     * empty - while the sell order goes to order.subaccount.sell, e.g. Thường_BSC holding BSI).
+     */
+    /** Refusal of a modify / order for lack of buying power ("OMS-Không đủ sức mua tiền mặt!"). */
+    private static final java.util.regex.Pattern INSUFFICIENT_BUYING_POWER =
+            java.util.regex.Pattern.compile("(?i)không đủ sức mua|vượt (?:quá )?sức mua|sức mua không đủ");
+
+    /**
+     * The configured sell symbol when it is held with enough available quantity, otherwise the first holding of the
+     * sub-account that has (BA 12/12/2026: "dùng mã CK bất kỳ trong danh mục"). Unchanged when nothing fits.
+     */
+    private OrderCase withHeldSymbol(OrderCase c) {
+        PortfolioScreen p = portfolioOf(c);
+        List<String> held = p.holdings();
+        if (held.contains(c.symbol()) && p.availableQuantity(c.symbol()) >= c.quantity()) {
+            return c;
+        }
+        for (String s : held) {
+            if (!s.endsWith("_WFT") && p.availableQuantity(s) >= c.quantity()) {
+                LOG.info("[{}] Bán mã đang nắm giữ {} (không đủ {} trong danh mục {})", c.id(), s, c.symbol(), c.subAccountName());
+                Allure.parameter("Mã bán (theo danh mục)", s);
+                return c.withTarget(s, c.quantity());
+            }
+        }
+        return c;
+    }
+
+    private PortfolioScreen portfolioOf(OrderCase c) {
+        PortfolioScreen p = navigator.openTrading().openPortfolio();
+        OrderFormScreen header = new OrderFormScreen(); // the sub-account selector is the trading screens' shared header
+        if (!Locators.nfc(header.getSubAccount()).startsWith(Locators.nfc(c.subAccountName()) + " - ")) {
+            header.selectSubAccount(c.subAccountName());
+            WaitUtils.pause(Duration.ofSeconds(2)); // the list still shows the previous sub-account for a moment
+            p = new PortfolioScreen().waitUntilLoaded();
+        }
+        return p;
     }
 
     private void runOrder(OrderCase c) {
@@ -139,12 +185,28 @@ public class ExcelOrderTest extends LoggedInBaseTest {
         // rows of this order already in the book (same symbol/side/qty/type) - to detect the new one afterwards
         OrderSpec probe = probeSpec(c);
         // sell: available quantity of the symbol in Danh mục before the order (checked again after it)
-        sellAvailableBefore = sellChecksPortfolio(c) ? navigator.openTrading().openPortfolio().availableQuantity(c.symbol()) : null;
+        if (sellChecksPortfolio(c)) {
+            c = withHeldSymbol(c); // BA 12/12/2026: any symbol held on the sell sub-account will do
+        }
+        sellAvailableBefore = sellChecksPortfolio(c) ? portfolioOf(c).availableQuantity(c.symbol()) : null;
         if (sellAvailableBefore != null) {
             Allure.parameter("Danh mục - KL khả dụng trước", sellAvailableBefore);
+            if (sellAvailableBefore < 0) {
+                throw new SkipException(String.format("Danh mục tiểu khoản %s không có mã %s - không kiểm tra được lệnh bán",
+                        c.subAccountName(), c.symbol()));
+            }
             if (sellAvailableBefore < c.quantity()) {
-                throw new SkipException(String.format("Danh mục chỉ có %,d %s khả dụng (< %,d) - không đủ để kiểm tra lệnh bán",
-                        sellAvailableBefore, c.symbol(), c.quantity()));
+                throw new SkipException(String.format("Danh mục tiểu khoản %s chỉ có %,d %s khả dụng (< %,d) - không đủ để kiểm tra lệnh bán",
+                        c.subAccountName(), sellAvailableBefore, c.symbol(), c.quantity()));
+            }
+        }
+        // conditional: balance before on the SAME reference form state as after (see OrderFlow.readBalanceNow)
+        conditionalBalanceBefore = null;
+        if (c.inConditionalBook() && !c.isTpSl()) {
+            try {
+                conditionalBalanceBefore = orderFlow.readBalanceNow(c);
+            } catch (AssertionError e) {
+                Allure.addAttachment("Không đọc được số dư trước khi đặt (form tham chiếu)", e.getMessage());
             }
         }
         int rowsBefore = navigator.openTrading().openOrderBook().count(probe, OrderBookScreen.placedStatus(probe));
@@ -201,10 +263,11 @@ public class ExcelOrderTest extends LoggedInBaseTest {
                     assertThat(out.success()).as("[%s] %s trong phiên %s: phải báo phiên không hợp lệ, nhưng đặt được: %s",
                             c.id(), c.orderType(), phase, out.message()).isFalse();
                     // after the close the system may still be in its end-of-day batch: that refusal is right too
-                    boolean expectedRefusal = MarketOrderSessionRules.isInvalidSessionMessage(out.message())
+                    // "Phiên không hợp lệ" or a locked "Xác nhận" (BA 12/12/2026: MTL outside the session = PASS)
+                    boolean expectedRefusal = MarketOrderSessionRules.isSessionRefusal(out.message())
                             || phase == TradingSession.Phase.CLOSED && MarketOrderSessionRules.isBatchMessage(out.message());
                     assertThat(expectedRefusal)
-                            .as("[%s] %s trong phiên %s: thông báo \"Phiên không hợp lệ\". Hệ thống trả: '%s'",
+                            .as("[%s] %s trong phiên %s: báo \"Phiên không hợp lệ\" hoặc khoá nút Xác nhận. Hệ thống trả: '%s'",
                                     c.id(), c.orderType(), phase, out.message()).isTrue();
                 }
                 case QUEUED_IF_SYSTEM_OPEN -> {
@@ -261,6 +324,17 @@ public class ExcelOrderTest extends LoggedInBaseTest {
                 OrderSpec oldSpec = OrderSpec.of(o);
                 OrderBookScreen.Modified m = book.modify(o, a.priceSteps(), a.newQuantity(), new OrderFormScreen());
                 Outcome out = orderFlow.readResult(o.price());
+                if (!out.success() && INSUFFICIENT_BUYING_POWER.matcher(Locators.nfc(out.message())).find()) {
+                    // BA 12/12/2026: a modify needing more than the buying power is refused - expected. The sheet stays
+                    // open under the error: close it, then the ORIGINAL order must be untouched (still live, same qty).
+                    new OrderConfirmDialog().dismiss();
+                    Allure.addAttachment("Kết luận", "Sửa lệnh vượt sức mua -> hệ thống từ chối (đúng): " + out.message());
+                    assertThat(navigator.openTrading().openOrderBook()
+                            .waitFor(oldSpec, OrderBookScreen.placedStatus(oldSpec), BOOK_TIMEOUT))
+                            .as("[%s] Sửa vượt sức mua bị từ chối: lệnh gốc %s vẫn còn hiệu lực, không đổi", a.id(), oldSpec)
+                            .isPresent();
+                    return;
+                }
                 // old order -> "Đã sửa"; a new order with the updated price / quantity -> "Đã gửi"/"Chờ gửi".
                 // The registry follows the BOOK (not the message) BEFORE any assert, so later cancels and the safety
                 // net always target the order that is really live.
@@ -285,9 +359,10 @@ public class ExcelOrderTest extends LoggedInBaseTest {
             }
             case CANCEL -> {
                 PlacedOrder o = target(a);
+                int live = book.activeCount(o);
                 book.cancel(o);
                 Outcome out = orderFlow.readResult(o.price());
-                boolean cancelled = confirmCancelled(o);
+                boolean cancelled = confirmCancelled(o, live);
                 assertThat(OrderResultReader.isSystemError(out.message())).as("[%s] Lỗi hệ thống khi huỷ lệnh: %s", a.id(), out.message()).isFalse();
                 assertThat(out.success()).as("[%s] Huỷ lệnh thành công. Hệ thống trả: %s", a.id(), out.message()).isTrue();
                 assertThat(cancelled).as("[%s] Lệnh %s chuyển trạng thái Đã huỷ", a.id(), OrderSpec.of(o)).isTrue();
@@ -297,11 +372,15 @@ public class ExcelOrderTest extends LoggedInBaseTest {
                 if (pending.isEmpty()) {
                     throw new SkipException("Không có lệnh nào do test tạo đang chờ");
                 }
+                java.util.Map<String, Integer> live = new java.util.HashMap<>();
+                for (PlacedOrder o : pending) {
+                    live.put(o.source().id(), book.activeCount(o));
+                }
                 book.cancelAllOnlyTestOrders(pending);
                 Outcome out = orderFlow.readResult(null);
                 SoftAssertions soft = new SoftAssertions();
                 for (PlacedOrder o : pending) { // each order is closed only when the book shows it cancelled
-                    soft.assertThat(confirmCancelled(o))
+                    soft.assertThat(confirmCancelled(o, live.get(o.source().id())))
                             .as("[%s] Lệnh %s (%s) chuyển trạng thái Đã huỷ", a.id(), o.source().id(), OrderSpec.of(o)).isTrue();
                 }
                 assertThat(OrderResultReader.isSystemError(out.message())).as("[%s] Lỗi hệ thống khi huỷ tất cả: %s", a.id(), out.message()).isFalse();
@@ -312,10 +391,15 @@ public class ExcelOrderTest extends LoggedInBaseTest {
     }
 
     /** True (and the order is closed in the registry) only when the book shows it "Đã huỷ". */
-    private boolean confirmCancelled(PlacedOrder o) {
+    /**
+     * The order is cancelled when its LIVE rows dropped below {@code liveBefore} (counted right before the cancel).
+     * A "Đã huỷ" row alone proves nothing: older cancelled orders of the same symbol / side / quantity show it too
+     * (12/12/2026: EX12 was logged as cancelled and was still live at the end of the run).
+     */
+    private boolean confirmCancelled(PlacedOrder o, int liveBefore) {
         OrderSpec spec = OrderSpec.of(o);
-        boolean cancelled = navigator.openTrading().openOrderBook()
-                .waitFor(spec, OrderBookScreen.STATUS_CANCELLED, BOOK_TIMEOUT).isPresent();
+        boolean cancelled = WaitUtils.condition(
+                () -> navigator.openTrading().openOrderBook().activeCount(o) < liveBefore, BOOK_TIMEOUT);
         if (cancelled) {
             OrderRegistry.markClosed(o.source().id());
         } else {
@@ -360,8 +444,8 @@ public class ExcelOrderTest extends LoggedInBaseTest {
 
         // (3) business rule: normal BUY -> Sức mua decreases; normal SELL -> KL khả dụng decreases by the quantity;
         //     conditional orders (incl. LO-GTC) -> balance UNCHANGED (nothing is held until activation)
-        if (c.inConditionalBook() && out.balanceBefore() != null) {
-            long before = out.balanceBefore();
+        if (c.inConditionalBook() && conditionalBalanceBefore != null) {
+            long before = conditionalBalanceBefore; // read on the reference form, like the value after
             long after = orderFlow.readBalanceAfter(c, before, Duration.ofSeconds(6)); // no change expected
             String what = c.side() == OrderCase.Side.BUY ? "Sức mua" : "KL khả dụng";
             Allure.addAttachment(what + " trước / sau (lệnh điều kiện)", before + " -> " + after);
@@ -370,7 +454,7 @@ public class ExcelOrderTest extends LoggedInBaseTest {
         }
         if (sellAvailableBefore != null && sellAvailableBefore >= 0) {
             // (4) sell: Giao dịch > Danh mục - available quantity of the symbol drops by the quantity sold
-            long after = navigator.openTrading().openPortfolio().availableQuantity(c.symbol());
+            long after = portfolioOf(c).availableQuantity(c.symbol());
             Allure.addAttachment("Danh mục - KL khả dụng " + c.symbol() + " trước / sau", sellAvailableBefore + " -> " + after);
             soft.assertThat(after).as("[%s] (4) Danh mục: KL khả dụng %s giảm %,d (trước %,d)", c.id(), c.symbol(),
                     c.quantity(), sellAvailableBefore).isEqualTo(sellAvailableBefore - c.quantity());
@@ -444,9 +528,10 @@ public class ExcelOrderTest extends LoggedInBaseTest {
         for (PlacedOrder o : left) {
             try {
                 OrderBookScreen book = navigator.openTrading().openOrderBook();
+                int live = book.activeCount(o);
                 book.cancel(o);
                 orderFlow.readResult(o.price());
-                if (!confirmCancelled(o)) {
+                if (!confirmCancelled(o, live)) {
                     LOG.error("KHÔNG xác nhận được lệnh {} đã huỷ - cần kiểm tra / huỷ tay trong Sổ lệnh", o.source().id());
                 }
             } catch (Exception | AssertionError e) {

@@ -1,10 +1,12 @@
 package vn.bsc.automation.screens;
 
 import io.qameta.allure.Step;
+import vn.bsc.automation.core.driver.DeviceActions;
 import org.openqa.selenium.By;
 import org.openqa.selenium.Rectangle;
 import org.openqa.selenium.WebElement;
 import vn.bsc.automation.core.base.BaseScreen;
+import vn.bsc.automation.core.config.Platform;
 import vn.bsc.automation.core.utils.GestureUtils;
 import vn.bsc.automation.core.utils.Locators;
 import vn.bsc.automation.screens.components.AlertDialog;
@@ -38,10 +40,6 @@ public class MenuScreen extends BaseScreen {
     @Step("Chạm vào nút Đăng nhập (Menu)")
     public void tapLogin() {
         tap(Locators.classWithDesc("android.widget.Button", "Đăng nhập"));
-    }
-
-    public boolean isGuestMenu() {
-        return isVisible(Locators.classWithDesc("android.widget.Button", "Đăng nhập"));
     }
 
     public boolean isItemVisible(String item) {
@@ -99,11 +97,13 @@ public class MenuScreen extends BaseScreen {
      * the bottom edge reports its centre under the Android navigation bar, where a tap presses system HOME.
      */
     private By scrollFullyIntoView(By by) {
-        Dimension win = driver().manage().window().getSize();
+        Dimension win = DeviceActions.windowSize();
         // down first, then up (a previous screen may have left the menu scrolled to its end); at the end of the list
         // a row may stay low: accept it when its centre is above the Android navigation bar area (92%)
+        // iOS has no navigation bar - only the home indicator (bottom ~4%)
+        double endLimit = Platform.ios() ? 0.95 : 0.92;
         for (boolean down : new boolean[]{true, false}) {
-            String previous = null;
+            Integer previousY = null;
             for (int i = 0; i < 6; i++) {
                 if (isVisible(by, Duration.ofSeconds(1))) {
                     Rectangle r = find(by).getRect();
@@ -111,13 +111,15 @@ public class MenuScreen extends BaseScreen {
                     if (centre < win.getHeight() * 0.85) {
                         return by;
                     }
-                    String now = driver().getPageSource();
-                    if (now.equals(previous) && centre < win.getHeight() * 0.92) {
-                        return by; // end of the list: cannot bring it higher
+                    // end of the list: the row did not move after a scroll. Compared by the row's position, not the
+                    // page source: on iOS the source changes after every scroll (06/12/2026: "BSC Mtrader" was never
+                    // accepted and the menu was scrolled down and up 12 times)
+                    if (previousY != null && Math.abs(previousY - r.getY()) < 5 && centre < win.getHeight() * endLimit) {
+                        return by;
                     }
-                    previous = now;
+                    previousY = r.getY();
                 } else {
-                    previous = null;
+                    previousY = null;
                 }
                 if (down) {
                     GestureUtils.scrollDown();

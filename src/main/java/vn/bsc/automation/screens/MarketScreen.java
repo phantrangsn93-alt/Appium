@@ -1,6 +1,7 @@
 package vn.bsc.automation.screens;
 
 import org.openqa.selenium.By;
+import vn.bsc.automation.core.driver.DeviceActions;
 import vn.bsc.automation.core.base.BaseScreen;
 import vn.bsc.automation.core.utils.Locators;
 import io.qameta.allure.Step;
@@ -19,31 +20,9 @@ import vn.bsc.automation.screens.components.ContentInspector;
 
 /** "Thị trường" - home screen after login. */
 public class MarketScreen extends BaseScreen {
-
-    /** Tabs visible without scrolling. A 5th tab "ETFs" exists off-screen (swipe the tab bar left). */
-    public static final String[] TABS = {"Tổng quan", "Cổ phiếu", "Phái sinh", "Chứng quyền"};
-    public static final String TAB_ETFS = "ETFs";
-    /** Quick actions visible without scrolling (label "SmartOTP" has no space - UAT.1-master-UAT5). */
-    public static final String[] QUICK_ACTIONS = {"SmartOTP", "Mở tài khoản", "Khuyến nghị", "Nộp tiền"};
-    /** More quick actions after swiping the row left; "Tuỳ chỉnh" opens "Cài đặt chức năng nổi bật". */
-    public static final String[] MORE_QUICK_ACTIONS = {"Lịch sự kiện", "Danh mục", "Đồ thị", "Tuỳ chỉnh"};
-
     @Override
     protected By anchor() {
         return Locators.tab("Tổng quan");
-    }
-
-    public void openTab(String name) {
-        tapTab(Locators.tab(name));
-    }
-
-    public boolean isTabSelected(String name) {
-        return isSelected(Locators.tab(name));
-    }
-
-    public boolean isQuickActionVisible(String name) {
-        quickRowToStart();
-        return isVisible(Locators.a11y(name));
     }
 
     /** Quick actions shown when the row is scrolled to its end - used to find the row on screen. */
@@ -86,7 +65,7 @@ public class MarketScreen extends BaseScreen {
             Optional<UiNode> target = all.stream().filter(n -> n.desc().startsWith(name + "\n")).findFirst();
             boolean left = target.isPresent() && target.get().x() < 8;
             int y = all.isEmpty() ? 296 : all.get(0).centerY();
-            Dimension w = driver().manage().window().getSize();
+            Dimension w = DeviceActions.windowSize();
             int a = (int) (w.width * 0.85), b = (int) (w.width * 0.15);
             GestureUtils.swipe(new Point(left ? b : a, y), new Point(left ? a : b, y), Duration.ofMillis(400));
         }
@@ -141,7 +120,7 @@ public class MarketScreen extends BaseScreen {
                     .filter(n -> "Tất cả".equals(n.desc())).findFirst();
             Optional<UiNode> heading = inspector.content().stream()
                     .filter(n -> n.desc().contains(title)).findFirst();
-            Dimension w = driver().manage().window().getSize();
+            Dimension w = DeviceActions.windowSize();
             if (filters.isPresent() && heading.isPresent() && filters.get().y() < w.height * 0.45) {
                 int top = filters.get().y() + filters.get().height() * 3; // skip the legend row
                 int bottom = Math.min(top + (int) (w.height * 0.35), (int) (w.height * 0.86));
@@ -162,7 +141,7 @@ public class MarketScreen extends BaseScreen {
     // ---------------------------------------------------------------- Tổng quan features
 
     private int[] window() {
-        Dimension w = driver().manage().window().getSize();
+        Dimension w = DeviceActions.windowSize();
         return new int[]{w.width, w.height};
     }
 
@@ -331,12 +310,30 @@ public class MarketScreen extends BaseScreen {
         for (int i = 0; i < 10 && !atTop(); i++) {
             String before = labelSignature();
             if (!swipeDownFrom(0.22, w) && !swipeDownFrom(0.58, w)) {
-                return; // neither start point moved the page: top reached
+                break; // neither start point moved the page: top reached - or the swipe was not seen (below)
             }
             if (labelSignature().equals(before)) {
+                break;
+            }
+        }
+        // iOS 12/12/2026: left in the news list ("Tài sản ròng" / "VN INDEX" off screen) after short swipes looked like
+        // "no movement" -> long slow swipes, movement judged on the WHOLE screen, until the top is recognised
+        for (int i = 0; i < 12 && !atTop(); i++) {
+            String before = screenSignature();
+            GestureUtils.swipe(new Point(w[0] / 3, (int) (w[1] * 0.30)), new Point(w[0] / 3, (int) (w[1] * 0.85)),
+                    Duration.ofMillis(500));
+            WaitUtils.pause(Duration.ofMillis(400));
+            if (screenSignature().equals(before)) {
+                log.warn("Tổng quan/tab: vuốt lên đầu trang không còn di chuyển nhưng chưa thấy đầu trang");
                 return;
             }
         }
+    }
+
+    /** Labels of the whole screen (digits stripped: live prices change while nothing moves). */
+    private String screenSignature() {
+        return UiNode.snapshot(driver().getPageSource()).stream()
+                .map(n -> n.desc().replaceAll("[0-9.,:%+-]", "") + "@" + n.y()).collect(Collectors.joining("|"));
     }
 
     private boolean swipeDownFrom(double start, int[] w) {

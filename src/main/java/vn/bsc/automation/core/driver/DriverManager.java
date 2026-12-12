@@ -84,6 +84,7 @@ public final class DriverManager {
             LOG.warn("Error while quitting driver: {}", e.getMessage());
         } finally {
             ALL.remove(d);
+            DeviceActions.forgetWindowSize(d);
         }
     }
 }

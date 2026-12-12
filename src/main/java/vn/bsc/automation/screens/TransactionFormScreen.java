@@ -11,6 +11,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import org.openqa.selenium.WebElement;
+import vn.bsc.automation.core.config.Platform;
 import vn.bsc.automation.core.driver.DeviceActions;
 import vn.bsc.automation.core.utils.AllureUtils;
 import vn.bsc.automation.core.utils.GestureUtils;
@@ -50,13 +51,6 @@ public class TransactionFormScreen extends MenuTargetScreen {
         super(option.formTitle);
     }
 
-    @Step("Nhập số tiền: {amount}")
-    public TransactionFormScreen enterAmount(String amount) {
-        type(AMOUNT, amount);
-        hideKeyboard();
-        return this;
-    }
-
     /**
      * Types the amount with REAL key events (Flutter fields ignore setText - the value would look filled but be
      * empty for the app) and closes the keyboard with the IME "done" action (never BACK: it would leave the form).
@@ -69,6 +63,12 @@ public class TransactionFormScreen extends MenuTargetScreen {
         try {
             if (DeviceActions.isKeyboardShown()) {
                 DeviceActions.keyboardDone();
+            }
+            if (Platform.ios() && DeviceActions.isKeyboardShown()) {
+                // iOS number pad has no done key and covers "Xác nhận" (06/12 + 12/12/2026: TX02 / TX10 "Element not
+                // found"): tap the screen title - plain text, outside every field - so the field loses focus
+                tap(Locators.a11y(title()));
+                WaitUtils.condition(() -> !DeviceActions.isKeyboardShown(), Duration.ofSeconds(2));
             }
         } catch (Exception ignored) {
             // keyboard already closed
@@ -111,10 +111,6 @@ public class TransactionFormScreen extends MenuTargetScreen {
         WaitUtils.waitInvisible(close, Duration.ofSeconds(5));
         log.info("{}: đã chọn lựa chọn đầu tiên", label); // option holds an account number: not logged
         return first.desc();
-    }
-
-    public String amountText() {
-        return getText(AMOUNT);
     }
 
     /**
@@ -181,12 +177,6 @@ public class TransactionFormScreen extends MenuTargetScreen {
         return src.contains("Chọn kênh nhận mã") || src.contains("Lấy OTP") || src.contains("Lấy mã OTP");
     }
 
-    /** Submits the transaction (REAL on the connected environment). */
-    @Step("Bấm Xác nhận")
-    public void tapConfirm() {
-        tap(CONFIRM);
-    }
-
     /**
      * Balance labels the transaction forms use for the money that the transaction takes from (surveyed 25/11/2026):
      * Chuyển tiền "Số tiền tối đa được chuyển", Nộp tiền phái sinh "Số dư" (sending sub-account), Rút tiền phái sinh
@@ -200,8 +190,10 @@ public class TransactionFormScreen extends MenuTargetScreen {
 
     /** Label + amount of the balance the form shows for the source of the money; null when it shows none. */
     public Map.Entry<String, Long> sourceBalance() {
+        // ONE read of the form for all labels (was one page source per label: up to 12 on iOS)
+        List<UiNode> nodes = UiNode.snapshot(driver().getPageSource());
         for (String label : BALANCE_LABELS) {
-            String v = valueOrNull(label);
+            String v = valueOrNull(nodes, label);
             if (v != null) {
                 return Map.entry(label, Long.parseLong(v));
             }
@@ -218,7 +210,7 @@ public class TransactionFormScreen extends MenuTargetScreen {
         UiNode label = UiNode.snapshot(driver().getPageSource()).stream()
                 .filter(n -> n.desc().equals("Mã CK") || n.desc().startsWith("Mã CK\n")).findFirst()
                 .orElseThrow(() -> new AssertionError("Chuyển chứng khoán: không thấy ô Mã CK"));
-        int w = driver().manage().window().getSize().getWidth();
+        int w = DeviceActions.windowSize().getWidth();
         GestureUtils.tap((int) (w * 0.9), label.y() + label.height() * 2); // the field row (search icon) under the label
         List<UiNode> options = new ArrayList<>();
         WaitUtils.condition(() -> {
@@ -260,8 +252,12 @@ public class TransactionFormScreen extends MenuTargetScreen {
     }
 
     private String valueOrNull(String label) {
+        return valueOrNull(UiNode.snapshot(driver().getPageSource()), label);
+    }
+
+    private static String valueOrNull(List<UiNode> nodes, String label) {
         try {
-            String v = valueBelow(label).replaceAll("[^0-9]", "");
+            String v = valueBelow(nodes, label).replaceAll("[^0-9]", "");
             return v.isEmpty() ? null : v;
         } catch (AssertionError e) {
             return null;

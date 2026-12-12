@@ -84,6 +84,10 @@ public class MarketOrderSessionRulesTest {
         assertThat(MarketOrderSessionRules.isInvalidSessionMessage("Loại lệnh không hợp lệ trong phiên hiện tại")).isTrue();
         assertThat(MarketOrderSessionRules.isInvalidSessionMessage("Đặt mua AAA KL 100 thành công")).isFalse();
         assertThat(MarketOrderSessionRules.isInvalidSessionMessage("Số dư không đủ")).isFalse();
+        // BA 12/12/2026: a locked "Xác nhận" (no message) is the expected refusal too
+        assertThat(MarketOrderSessionRules.isSessionRefusal(MarketOrderSessionRules.CONFIRM_LOCKED)).isTrue();
+        assertThat(MarketOrderSessionRules.isSessionRefusal("Phiên không hợp lệ")).isTrue();
+        assertThat(MarketOrderSessionRules.isSessionRefusal("Số dư không đủ")).isFalse();
         assertThat(MarketOrderSessionRules.isBatchMessage(
                 "Hệ thống đã chuyển trạng thái ngừng giao dịch để xử lý các công việc cuối ngày!")).isTrue();
         assertThat(MarketOrderSessionRules.isBatchMessage("Đặt mua AAA KL 100 thành công")).isFalse();

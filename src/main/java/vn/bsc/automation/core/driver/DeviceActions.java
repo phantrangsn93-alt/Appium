@@ -47,6 +47,25 @@ public final class DeviceActions {
         return DriverManager.getDriver();
     }
 
+    /** Window size per driver session - it never changes (portrait only); one round trip instead of one per call. */
+    private static final Map<AppiumDriver, Dimension> WINDOW = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * Window size of the current session, cached (06/12/2026 review: every iOS visibility poll, scroll and swipe
+     * asked the device for it - an extra round trip each time).
+     */
+    public static Dimension windowSize() {
+        AppiumDriver d = driver();
+        return WINDOW.computeIfAbsent(d, x -> x.manage().window().getSize());
+    }
+
+    /** Forget a session's cached size (called when the driver quits). */
+    public static void forgetWindowSize(AppiumDriver d) {
+        if (d != null) {
+            WINDOW.remove(d);
+        }
+    }
+
     public static boolean isAppInForeground() {
         AppiumDriver d = driver();
         if (d instanceof AndroidDriver a) {
@@ -70,6 +89,18 @@ public final class DeviceActions {
             // older driver / session busy
         }
         return "";
+    }
+
+    /**
+     * Package (Android) / bundle id (iOS) of the app in front; the app under test when iOS cannot tell. One place for
+     * ExternalBrowser and NetworkScreen.
+     */
+    public static String frontPackage() {
+        if (driver() instanceof AndroidDriver a) {
+            return a.getCurrentPackage();
+        }
+        String active = iosActiveBundleId();
+        return active.isEmpty() ? AppConfig.appId() : active;
     }
 
     /** iOS: true when something other than the app under test is in front (passcode sheet, system alert, other app). */
@@ -173,7 +204,7 @@ public final class DeviceActions {
             tap(back.get(0)); // coordinate tap: element click is ignored on iOS (see tap())
             return;
         }
-        Dimension s = driver().manage().window().getSize();
+        Dimension s = windowSize();
         String before = driver().getPageSource();
         // Chart screen ("Đồ thị", TradingView in a WebView): no AppBar - the way back is a round "←" button at the
         // BOTTOM-RIGHT (unlabelled, accessible, ~40x40 pt; surveyed 23/11/2026). The top-left tap / edge swipe do

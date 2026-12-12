@@ -25,10 +25,6 @@ import vn.bsc.automation.core.utils.WaitUtils;
  * </ul>
  */
 public class MenuTargetScreen extends BaseScreen {
-
-    public static final By SUB_ACCOUNT = Locators.field("Tiểu khoản");
-    public static final By SYMBOL_SEARCH = Locators.editText(0);
-
     private final String title;
 
     public String title() {
@@ -63,7 +59,11 @@ public class MenuTargetScreen extends BaseScreen {
      * Read from one page-source snapshot (balances refresh in real time).
      */
     public String valueBelow(String label) {
-        List<UiNode> nodes = UiNode.snapshot(driver().getPageSource());
+        return valueBelow(UiNode.snapshot(driver().getPageSource()), label);
+    }
+
+    /** {@link #valueBelow(String)} on a snapshot already read (several labels, one read of the screen). */
+    public static String valueBelow(List<UiNode> nodes, String label) {
         String want = Locators.nfc(label);
         for (int i = 0; i < nodes.size(); i++) {
             if (want.equals(nodes.get(i).desc())) {
@@ -75,15 +75,6 @@ public class MenuTargetScreen extends BaseScreen {
             }
         }
         throw new AssertionError("Label not found: " + label);
-    }
-
-    public boolean hasText(String desc) {
-        return isVisible(Locators.a11y(desc));
-    }
-
-    /** Like {@link #hasText} but scrolls down first (long forms, e.g. "Chuyển tiền ra ngoài"). */
-    public boolean hasTextWithScroll(String desc) {
-        return isVisibleWithScroll(Locators.a11y(desc));
     }
 
     public void openTab(String name) {

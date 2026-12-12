@@ -10,6 +10,7 @@ import org.testng.SkipException;
 import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 import vn.bsc.automation.base.MenuSequenceBaseTest;
+import vn.bsc.automation.core.config.ConfigReader;
 import vn.bsc.automation.core.utils.AllureUtils;
 import vn.bsc.automation.screens.MenuItem;
 import vn.bsc.automation.screens.MenuScreen;
@@ -69,6 +70,8 @@ public class StatementTest extends MenuSequenceBaseTest {
         SoftAssertions soft = new SoftAssertions();
         soft.assertThat(s.fromDate()).as("Từ ngày đã đổi").isEqualTo(from);
         List<List<String>> rows = s.rowsOnScreen();
+        // 1 month back always has postings on this account (owner 06/12/2026): an empty list is a defect, not a PASS
+        soft.assertThat(rows).as("[%s] Sao kê 1 tháng (%s – %s) có dữ liệu giao dịch", prefix, from, to).isNotEmpty();
         for (List<String> r : rows) {
             LocalDate d = LocalDate.parse(r.get(0), StatementScreen.DMY);
             soft.assertThat(d).as("[%s] Dòng %s nằm trong khoảng %s – %s", prefix, r, from, to).isBetween(from, to);
@@ -107,29 +110,32 @@ public class StatementTest extends MenuSequenceBaseTest {
                 .as("[%s] Từ ngày > Đến ngày phải bị chặn (thông báo: %s)", prefix, err.orElse("không có")).isTrue();
     }
 
+    /** Longest range the statements accept (BA 12/12/2026: 12 months - the Excel's 6 months is outdated). */
+    private static final int MAX_MONTHS = Integer.parseInt(ConfigReader.get("statement.max.months", "12"));
+
     @Test(groups = {"real-transaction", "readonly"}, dataProvider = "statements", priority = 4)
     @Severity(SeverityLevel.NORMAL)
-    @Description("TC_SKT_08 / TC_SKCK_06b - Khoảng ngày vượt 6 tháng: báo giới hạn tối đa 6 tháng")
-    public void moreThanSixMonths(String prefix, MenuItem item) {
+    @Description("TC_SKT_08 / TC_SKCK_06b - Khoảng ngày vượt giới hạn (12 tháng): báo giới hạn, không tra cứu")
+    public void moreThanMaxRange(String prefix, MenuItem item) {
         StatementScreen s = open(item);
         LocalDate to = s.toDate();
-        s.setFrom(to.minusMonths(6).minusDays(1));
+        s.setFrom(to.minusMonths(MAX_MONTHS).minusDays(1));
         Optional<String> err = s.validationMessage();
-        AllureUtils.attachScreenshot(prefix + " > 6 tháng");
-        assertThat(err.isPresent() || !s.fromDate().isBefore(to.minusMonths(6)))
-                .as("[%s] Khoảng > 6 tháng phải bị chặn (thông báo: %s)", prefix, err.orElse("không có")).isTrue();
+        AllureUtils.attachScreenshot(prefix + " > " + MAX_MONTHS + " tháng");
+        assertThat(err.isPresent() || !s.fromDate().isBefore(to.minusMonths(MAX_MONTHS)))
+                .as("[%s] Khoảng > %d tháng phải bị chặn (thông báo: %s)", prefix, MAX_MONTHS, err.orElse("không có")).isTrue();
     }
 
     @Test(groups = {"real-transaction", "readonly"}, dataProvider = "statements", priority = 5)
     @Severity(SeverityLevel.NORMAL)
-    @Description("TC_SKT_08b - Khoảng ngày đúng 6 tháng: tra cứu được, không báo lỗi")
-    public void exactlySixMonths(String prefix, MenuItem item) {
+    @Description("TC_SKT_08b - Khoảng ngày đúng giới hạn (12 tháng): tra cứu được, không báo lỗi")
+    public void exactlyMaxRange(String prefix, MenuItem item) {
         StatementScreen s = open(item);
-        LocalDate to = s.toDate(), from = to.minusMonths(6);
+        LocalDate to = s.toDate(), from = to.minusMonths(MAX_MONTHS);
         s.setFrom(from);
         Optional<String> err = s.validationMessage();
-        AllureUtils.attachScreenshot(prefix + " = 6 tháng");
-        assertThat(err).as("[%s] Khoảng đúng 6 tháng không bị báo lỗi", prefix).isEmpty();
+        AllureUtils.attachScreenshot(prefix + " = " + MAX_MONTHS + " tháng");
+        assertThat(err).as("[%s] Khoảng đúng %d tháng không bị báo lỗi", prefix, MAX_MONTHS).isEmpty();
         assertThat(s.fromDate()).as("[%s] Từ ngày = %s", prefix, from).isEqualTo(from);
     }
 

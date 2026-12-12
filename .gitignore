@@ -21,3 +21,6 @@ logs/
 # Report tool dependencies / generated reports
 tools/report/node_modules/
 reports/
+
+# Raw device runs (screenshots of the real account)
+runs/

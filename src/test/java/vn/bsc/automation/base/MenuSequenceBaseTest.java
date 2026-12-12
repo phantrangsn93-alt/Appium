@@ -4,6 +4,7 @@ import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeMethod;
 import vn.bsc.automation.screens.MenuScreen;
 import vn.bsc.automation.screens.components.AlertDialog;
+import vn.bsc.automation.screens.components.ExternalBrowser;
 import vn.bsc.automation.screens.components.AppHeader;
 import vn.bsc.automation.screens.components.BottomNavBar;
 
@@ -26,6 +27,11 @@ public abstract class MenuSequenceBaseTest extends LoggedInBaseTest {
         MenuScreen menu = new MenuScreen();
         AlertDialog dialog = new AlertDialog();
         for (int i = 0; i < 4 && !menu.isDisplayed(Duration.ofSeconds(1)); i++) {
+            if (i == 0) {
+                // only when the menu is not shown: an in-app web page left open (iOS "Xong") hides the whole app.
+                // Checking before EVERY menu test cost one page source each (43 tests).
+                ExternalBrowser.closeInAppBrowser();
+            }
             if (dialog.isShown(Duration.ofMillis(300)) && dialog.hasButton(AlertDialog.BTN_CLOSE)) {
                 dialog.close();
                 continue;

@@ -1,6 +1,7 @@
 package vn.bsc.automation.screens;
 
 import io.qameta.allure.Step;
+import vn.bsc.automation.core.driver.DeviceActions;
 import org.openqa.selenium.By;
 import vn.bsc.automation.core.base.BaseScreen;
 import vn.bsc.automation.core.utils.Locators;
@@ -91,12 +92,6 @@ public class StockDetailScreen extends BaseScreen {
         return new OrderFormScreen().waitUntilLoaded();
     }
 
-    @Step("Chi tiết mã: bấm Bán")
-    public OrderFormScreen tapSell() {
-        tap(sellButton);
-        return new OrderFormScreen().waitUntilLoaded();
-    }
-
     // ---------------------------------------------------------------- surveyed 29/11/2026 (iOS, BSI)
 
     /** Price line under the header: "25.20\n+0.20 (+0.80%)". */
@@ -116,7 +111,7 @@ public class StockDetailScreen extends BaseScreen {
     @Step("Chi tiết mã: mở đồ thị kỹ thuật")
     public TechnicalChartScreen openTechnicalChart() {
         List<UiNode> nodes = UiNode.snapshot(driver().getPageSource());
-        int w = driver().manage().window().getSize().getWidth();
+        int w = DeviceActions.windowSize().getWidth();
         int top = nodes.stream().filter(n -> n.desc().matches("(?s)[0-9.,]+\\n[+-].*")).mapToInt(n -> n.y() + n.height())
                 .findFirst().orElse(0);
         int bottom = nodes.stream().filter(n -> "Trần".equals(n.desc())).mapToInt(UiNode::y).findFirst().orElse(Integer.MAX_VALUE);

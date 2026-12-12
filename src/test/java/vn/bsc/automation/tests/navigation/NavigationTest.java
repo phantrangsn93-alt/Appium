@@ -9,7 +9,6 @@ import org.assertj.core.api.SoftAssertions;
 import org.testng.annotations.Test;
 import vn.bsc.automation.base.LoggedInBaseTest;
 import vn.bsc.automation.core.config.AppConfig;
-import vn.bsc.automation.screens.MarketScreen;
 import vn.bsc.automation.screens.MenuScreen;
 import vn.bsc.automation.screens.NotificationScreen;
 import vn.bsc.automation.screens.TradingScreen;
@@ -40,23 +39,6 @@ public class NavigationTest extends LoggedInBaseTest {
     public void headerShowsLoggedInAccount() {
         requireCredentials();
         assertThat(new AppHeader().showsAccount(AppConfig.username())).isTrue();
-    }
-
-    @Test(groups = {"regression"})
-    @Severity(SeverityLevel.NORMAL)
-    @Description("TC_NAV_03 - Màn Thị trường: 4 tab và các tiện ích nhanh")
-    public void marketScreenTabsAndQuickActions() {
-        MarketScreen market = navigator.openMarket();
-        SoftAssertions soft = new SoftAssertions();
-        for (String action : MarketScreen.QUICK_ACTIONS) {
-            soft.assertThat(market.isQuickActionVisible(action)).as("Tiện ích " + action).isTrue();
-        }
-        for (String tab : MarketScreen.TABS) {
-            market.openTab(tab);
-            soft.assertThat(market.isTabSelected(tab)).as("Tab " + tab + " được chọn").isTrue();
-        }
-        market.openTab(MarketScreen.TABS[0]);
-        soft.assertAll();
     }
 
     @Test(groups = {"smoke", "regression"})

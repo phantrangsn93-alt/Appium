@@ -222,6 +222,11 @@ hai class này **phụ thuộc thứ tự** trong suite giao dịch.
   -allowProvisioningUpdates DEVELOPMENT_TEAM=<team> PRODUCT_BUNDLE_IDENTIFIER=vn.bsc.qa.WebDriverAgentRunner -derivedDataPath ~/.cache/bsc-wda-dd`
   (trong `~/.appium/node_modules/appium-xcuitest-driver/node_modules/appium-webdriveragent`). Profile miễn phí hết hạn
   sau 7 ngày → đăng nhập lại Xcode > Settings > Accounts, build lại, "Tin cậy" trên iPhone.
+* **Ký lại tự động (không mở Xcode):** `tools/ios/rebuild-wda.sh` - đọc hạn của bản build sẵn, chỉ build lại khi còn
+  < 2 ngày (`--days N` đổi ngưỡng, `--force` ép build). Team ID lấy từ `IOS_XCODE_ORG_ID` trong `.env`, UDID từ
+  `ios.udid`. Cần iPhone cắm cáp + mở khoá; Apple ID vẫn phải đăng nhập trong Xcode > Settings > Accounts.
+  Nên chạy trước mỗi lượt iOS: `tools/ios/rebuild-wda.sh && mvn test -Dplatform.name=iOS ...`.
+  Tài khoản Apple Developer trả phí (99 USD/năm): chỉ đổi `IOS_XCODE_ORG_ID` sang Team ID đó - profile có hạn 1 năm.
 * Chạy: `-Dplatform.name=iOS -Dios.use.prebuilt.wda=true -Dios.derived.data.path=$HOME/.cache/bsc-wda-dd -Dios.wda.bundle.id=vn.bsc.qa.WebDriverAgentRunner`.
 * Popup hệ thống (Face ID, quyền) được tự đóng; nếu màn hệ thống che app (hộp nhập mật mã iPhone) test **dừng an toàn**
   và chờ người kiểm thử. Nên tắt đăng nhập bằng Face ID trong app khi chạy tự động.

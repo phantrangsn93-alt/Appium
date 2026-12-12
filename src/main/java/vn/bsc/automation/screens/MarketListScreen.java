@@ -1,6 +1,7 @@
 package vn.bsc.automation.screens;
 
 import io.qameta.allure.Step;
+import vn.bsc.automation.core.driver.DeviceActions;
 import org.openqa.selenium.By;
 import org.openqa.selenium.Point;
 import vn.bsc.automation.core.base.BaseScreen;
@@ -36,7 +37,7 @@ public class MarketListScreen extends BaseScreen {
     /** Taps a tab; an off-screen tab is revealed by swiping the bar left. False when the tab never shows fully. */
     @Step("{this.title} - tab {tab}")
     public boolean openTab(String tab) {
-        int w = driver().manage().window().getSize().getWidth();
+        int w = DeviceActions.windowSize().getWidth();
         for (int i = 0; i < 3; i++) {
             Optional<UiNode> t = inspector.content().stream()
                     .filter(n -> n.desc().startsWith(tab + "\n") && n.desc().contains(TAB_MARK)).findFirst();

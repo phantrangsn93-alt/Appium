@@ -1,6 +1,7 @@
 package vn.bsc.automation.screens.components;
 
 import org.openqa.selenium.By;
+import vn.bsc.automation.core.driver.DeviceActions;
 import org.openqa.selenium.Dimension;
 import org.openqa.selenium.OutputType;
 import vn.bsc.automation.core.base.BaseScreen;
@@ -165,7 +166,7 @@ public class ContentInspector extends BaseScreen {
      */
     /** {@link #colouredPixelRatio(int, int)} for a band given as fractions of the window height. */
     public double colouredRatioOfWindow(double topFraction, double bottomFraction) {
-        int h = driver().manage().window().getSize().getHeight();
+        int h = DeviceActions.windowSize().getHeight();
         return colouredPixelRatio((int) (h * topFraction), (int) (h * bottomFraction));
     }
 
@@ -204,7 +205,7 @@ public class ContentInspector extends BaseScreen {
 
     private int windowWidth() {
         if (width < 0) {
-            Dimension s = driver().manage().window().getSize();
+            Dimension s = DeviceActions.windowSize();
             width = s.getWidth();
         }
         return width;

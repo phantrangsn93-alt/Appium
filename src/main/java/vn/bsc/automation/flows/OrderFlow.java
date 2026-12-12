@@ -1,5 +1,7 @@
 package vn.bsc.automation.flows;
 
+import vn.bsc.automation.data.MarketOrderSessionRules;
+
 import io.qameta.allure.Step;
 import vn.bsc.automation.core.config.ConfigReader;
 import vn.bsc.automation.core.utils.AllureUtils;
@@ -45,14 +47,7 @@ public class OrderFlow {
      */
     @Step("Đọc lại sức mua / KL khả dụng sau khi đặt lệnh {c}")
     public long readBalanceAfter(OrderCase c, long before, Duration timeout) {
-        OrderFormScreen form = navigator.openTrading().openOrderForm();
-        form.selectSubAccount(c.subAccountName());
-        if (c.side() == OrderCase.Side.BUY) {
-            form.selectBuy();
-        } else {
-            form.selectSell();
-        }
-        form.selectSymbol(c.symbol());
+        OrderFormScreen form = balanceForm(c);
         OrderFormScreen.Side side = c.side() == OrderCase.Side.BUY ? OrderFormScreen.Side.BUY : OrderFormScreen.Side.SELL;
         long[] now = {before};
         WaitUtils.condition(() -> {
@@ -64,6 +59,30 @@ public class OrderFlow {
             return now[0] != before;
         }, timeout);
         return now[0];
+    }
+
+    /**
+     * Balance ("Sức mua" / KL tối đa) read on a REFERENCE form state: sub-account, side, symbol and the Limit tab,
+     * nothing typed. The value on the form depends on its state (tab, price typed - 12/12/2026: Stop Limit EX10 read
+     * 2,200,175 on its filled conditional form, 2,090,349 on the plain form afterwards, no real change), so before /
+     * after of a conditional order must both be read here.
+     */
+    public long readBalanceNow(OrderCase c) {
+        OrderFormScreen form = balanceForm(c);
+        return form.getAvailableBalance(c.side() == OrderCase.Side.BUY ? OrderFormScreen.Side.BUY : OrderFormScreen.Side.SELL);
+    }
+
+    private OrderFormScreen balanceForm(OrderCase c) {
+        OrderFormScreen form = navigator.openTrading().openOrderForm();
+        form.selectSubAccount(c.subAccountName());
+        if (c.side() == OrderCase.Side.BUY) {
+            form.selectBuy();
+        } else {
+            form.selectSell();
+        }
+        form.selectSymbol(c.symbol());
+        form.selectOrderType(OrderFormScreen.OrderType.LIMIT);
+        return form;
     }
 
     private final Navigator navigator = new Navigator();
@@ -170,7 +189,9 @@ public class OrderFlow {
         PortfolioScreen portfolio = navigator.openTrading().openPortfolio();
         List<String> held = portfolio.holdings();
         if (held.isEmpty()) {
-            return new Outcome(false, "Danh mục trống: không có mã đang nắm giữ để đặt TP/SL", null);
+            // no stock on that sub-account = nothing to test (BA 12/12/2026: use a sub-account that holds stock)
+            throw new SkipException("Danh mục tiểu khoản " + c.subAccountName()
+                    + " trống: không có mã đang nắm giữ để đặt TP/SL (đặt order.subaccount.sell=<tiểu khoản có chứng khoán>)");
         }
         String symbol = c.symbol();
         if (!held.contains(symbol)) {
@@ -282,7 +303,7 @@ public class OrderFlow {
         } catch (OrderConfirmDialog.ConfirmDisabledException disabled) {
             // the app does not allow the order (e.g. MTL outside the continuous session): a refusal, not a test error
             confirm.dismiss();
-            return new Outcome(false, "Hệ thống không cho xác nhận lệnh (nút Xác nhận bị khoá)", f.price(), before);
+            return new Outcome(false, MarketOrderSessionRules.CONFIRM_LOCKED, f.price(), before);
         }
         Outcome result = readResult(f.price()).withBalance(before);
         if (preError != null && !result.success()) {

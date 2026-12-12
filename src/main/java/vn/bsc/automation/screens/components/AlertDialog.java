@@ -60,8 +60,13 @@ public class AlertDialog extends BaseScreen {
                 .trim();
     }
 
+    /**
+     * A button of the dialog that is ALREADY shown (callers check {@link #isShown} first): its buttons render with it,
+     * so 1 s is enough. The default 5 s cost 5 s for every absent button (e.g. LoginFlow trying Đóng / Không / Để sau
+     * / Bỏ qua: ~15 s per popup).
+     */
     public boolean hasButton(String label) {
-        return isVisible(button(label));
+        return WaitUtils.isVisible(button(label), Duration.ofSeconds(1));
     }
 
     public void tapButton(String label) {

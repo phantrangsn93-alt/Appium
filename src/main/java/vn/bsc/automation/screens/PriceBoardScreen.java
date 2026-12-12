@@ -1,6 +1,7 @@
 package vn.bsc.automation.screens;
 
 import org.openqa.selenium.By;
+import vn.bsc.automation.core.driver.DeviceActions;
 import org.slf4j.LoggerFactory;
 import vn.bsc.automation.core.base.BaseScreen;
 import vn.bsc.automation.core.utils.Locators;
@@ -45,10 +46,6 @@ public class PriceBoardScreen extends BaseScreen {
     @Override
     protected By anchor() {
         return Locators.descMatchesAny("Khối lượng", "BSC10");
-    }
-
-    public boolean isWatchlistSelectorVisible(String name) {
-        return isVisible(Locators.a11y(name));
     }
 
     public IndexCard getIndexCard(String indexName) {
@@ -108,7 +105,7 @@ public class PriceBoardScreen extends BaseScreen {
      * row (already at the start = one probing drag at most). Slow drags: a fast one flings the row.
      */
     private void chipRowToStart(int rowY, int y) {
-        Dimension w = driver().manage().window().getSize();
+        Dimension w = DeviceActions.windowSize();
         String before = chipsOnRow(rowY).stream().map(c -> c.desc() + "@" + c.x()).collect(Collectors.joining("|"));
         for (int i = 0; i < 3; i++) {
             dragRow(y, (int) (w.width * 0.25), (int) (w.width * 0.9));
@@ -124,7 +121,7 @@ public class PriceBoardScreen extends BaseScreen {
     private int lastChipIndex = -1, lastChipX, lastChipY;
 
     private void tapChip(int index) {
-        Dimension w = driver().manage().window().getSize();
+        Dimension w = DeviceActions.windowSize();
         UiNode first = selectorChips().get(0);
         int rowY = first.y(), y = first.y() + first.height() / 2;
         // same chip as last time and still at the same place (only its label changed): tap it, no horizontal drag
@@ -204,16 +201,6 @@ public class PriceBoardScreen extends BaseScreen {
         WaitUtils.visible(Locators.a11y("Chọn danh mục"), Duration.ofSeconds(5));
         tap(option);
         WaitUtils.waitInvisible(Locators.a11y("Chọn danh mục"), Duration.ofSeconds(5));
-    }
-
-    @Step("Bảng giá - chỉ số: {name}")
-    public void selectIndex(String name) {
-        selectChip(1, name);
-    }
-
-    @Step("Bảng giá - ngành: {name}")
-    public void selectIndustry(String name) {
-        selectChip(2, name);
     }
 
     @Step("Bảng giá - tab con: {name}")
@@ -299,7 +286,7 @@ public class PriceBoardScreen extends BaseScreen {
         List<UiNode> nodes = UiNode.snapshot(driver().getPageSource());
         UiNode menu = nodes.stream().filter(n -> "Mở menu di chuyển".equals(n.desc())).findFirst()
                 .orElseThrow(() -> new AssertionError("Bảng giá: không thấy nút menu trên tiêu đề"));
-        int w = driver().manage().window().getSize().getWidth();
+        int w = DeviceActions.windowSize().getWidth();
         // the detail-board icon is the tappable element right before the menu button on the header row (no label)
         Optional<UiNode> icon = nodes.stream()
                 .filter(n -> n.clickable() && n != menu && !n.desc().equals(menu.desc())

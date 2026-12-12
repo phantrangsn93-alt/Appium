@@ -161,7 +161,7 @@ public class OrderFormScreen extends BaseScreen {
     @Step("Chọn Lệnh mua")
     public OrderFormScreen selectBuy() {
         tap(buyTab);
-        if (!WaitUtils.isVisible(buyButton, Duration.ofSeconds(5)) && submitSideOnScreen().orElse(null) != Side.BUY) {
+        if (!sideShown(Side.BUY, buyButton)) {
             throw new AssertionError("Đã bấm Lệnh mua nhưng form không chuyển sang MUA");
         }
         return this;
@@ -170,10 +170,29 @@ public class OrderFormScreen extends BaseScreen {
     @Step("Chọn Lệnh bán")
     public OrderFormScreen selectSell() {
         tap(sellTab);
-        if (!WaitUtils.isVisible(sellButton, Duration.ofSeconds(5)) && submitSideOnScreen().orElse(null) != Side.SELL) {
+        if (!sideShown(Side.SELL, sellButton)) {
             throw new AssertionError("Đã bấm Lệnh bán nhưng form không chuyển sang BÁN");
         }
         return this;
+    }
+
+    /**
+     * The submit button shows {@code side}. A tall form (conditional / OCO left from the previous order) pushes the
+     * button below the fold: scroll down to read it, then back to the top (06/12/2026 iOS: EX14/EX15 OCO and later
+     * orders failed with "form không chuyển sang MUA" although the Mua tab was selected).
+     */
+    private boolean sideShown(Side side, By button) {
+        if (WaitUtils.isVisible(button, Duration.ofSeconds(3)) || submitSideOnScreen().orElse(null) == side) {
+            return true;
+        }
+        boolean shown;
+        try {
+            shown = currentSide() == side;
+        } catch (AssertionError notFound) {
+            shown = false;
+        }
+        scrollToTop();
+        return shown;
     }
 
     /**
@@ -228,6 +247,11 @@ public class OrderFormScreen extends BaseScreen {
      */
     private UiNode selectedCardNode() {
         List<UiNode> nodes = UiNode.snapshot(driver().getPageSource());
+        if (nodes.stream().noneMatch(n -> "Lệnh mua".equals(n.desc()))) {
+            // the form was left scrolled down (tall conditional / OCO form) - 06/12/2026 EX14_OCO_DAY
+            scrollToTop();
+            nodes = UiNode.snapshot(driver().getPageSource());
+        }
         int tabsBottom = nodes.stream().filter(n -> "Lệnh mua".equals(n.desc()))
                 .mapToInt(n -> n.y() + n.height()).findFirst().orElseThrow(() -> new AssertionError("Mua/Bán tabs not visible"));
         Optional<UiNode> card = nodes.stream()
@@ -382,7 +406,7 @@ public class OrderFormScreen extends BaseScreen {
                 .mapToInt(UiNode::y).findFirst().orElseThrow(() -> new AssertionError("Order type row not found"));
         int crfBottom = nodes.stream().filter(n -> n.y() < limitTop && DECIMAL_2.matcher(n.desc()).matches())
                 .mapToInt(n -> n.y() + n.height()).max().orElse(0);
-        int halfWidth = driver().manage().window().getSize().width / 2;
+        int halfWidth = DeviceActions.windowSize().width / 2;
         return nodes.stream()
                 .filter(n -> n.y() >= crfBottom && n.y() < limitTop && n.x() < halfWidth)
                 .filter(n -> n.desc().matches("^[0-9][0-9,]*$"))
@@ -499,9 +523,10 @@ public class OrderFormScreen extends BaseScreen {
     @Step("Lệnh điều kiện - nhập {field}: {value}")
     public OrderFormScreen enterConditional(CondField field, String value) {
         int row = field.rowFromBottom(currentConditionalType());
-        tapNode(stepperRowFromBottom(row, field + " row not found").get(1));
+        UiNode cell = stepperRowFromBottom(row, field + " row not found").get(1);
+        tapNode(cell);
         NumericKeypad keypad = new NumericKeypad().waitUntilLoaded();
-        keypad.enter(value);
+        keypad.enter(value, clearTaps(cell.desc())); // clear only what the field holds (was 12 backspaces)
         BigDecimal want = new BigDecimal(value);
         if (!WaitUtils.condition(() -> safe(() -> getConditional(field).compareTo(want) == 0), Duration.ofSeconds(5))) {
             throw new AssertionError(field + " trên form khác giá trị đã nhập " + value);
@@ -529,8 +554,6 @@ public class OrderFormScreen extends BaseScreen {
         }
         throw new AssertionError("Label not on the form: " + label + " #" + occurrence);
     }
-
-    private static final Pattern DATE = Pattern.compile("^\\d{2}/\\d{2}/\\d{4}$");
 
     @Step("Chọn hiệu lực index {index}")
     public OrderFormScreen selectValidity(int index) {
@@ -637,22 +660,34 @@ public class OrderFormScreen extends BaseScreen {
     /** Types a price (x1000) with the app keypad, e.g. "7.08". */
     @Step("Nhập giá: {price}")
     public OrderFormScreen enterPrice(String price) {
-        tapNode(stepperRow(Row.PRICE).get(1));
-        new NumericKeypad().waitUntilLoaded();
-        new NumericKeypad().enter(price);
+        UiNode field = stepperRow(Row.PRICE).get(1); // ONE read: current value (length to clear) + tap target
+        tapNode(field);
+        NumericKeypad keypad = new NumericKeypad();
+        keypad.waitUntilLoaded();
+        keypad.enter(price, clearTaps(field.desc()));
         if (!WaitUtils.condition(() -> safe(() -> getPrice().compareTo(new BigDecimal(price)) == 0), Duration.ofSeconds(5))) {
             throw new AssertionError("Giá trên form khác giá đã nhập " + price);
         }
         return this;
     }
 
+    /**
+     * Backspaces needed to clear a field: its current length + 1 (the keypad may show one more digit, e.g. "6.2"
+     * vs "6.20"). 12 (the old blind count) when the value cannot be read.
+     */
+    private static int clearTaps(String current) {
+        String v = current == null ? "" : current.replace(",", "").trim();
+        return v.isEmpty() || v.length() > 11 ? 12 : v.length() + 1;
+    }
+
     /** Types a quantity with the app keypad (supports odd lots, e.g. 10). */
     @Step("Nhập khối lượng: {qty}")
     public OrderFormScreen enterQuantity(long qty) {
-        tapNode(stepperRow(Row.QUANTITY).get(1));
+        UiNode field = stepperRow(Row.QUANTITY).get(1); // ONE read: current value + tap target
+        tapNode(field);
         NumericKeypad keypad = new NumericKeypad();
         if (keypad.isDisplayed(Duration.ofSeconds(3))) {
-            keypad.enter(String.valueOf(qty));
+            keypad.enter(String.valueOf(qty), clearTaps(field.desc()));
         } else if (qty % 100 == 0) {           // fallback: lot steps with "+"
             resetQuantity();
             for (long i = 0; i < qty / 100; i++) {
@@ -797,21 +832,31 @@ public class OrderFormScreen extends BaseScreen {
         // conditional orders take longer on production before the sheet opens (validation round-trip)
         // Conditional orders (production): the FIRST tap after typing a price on the keypad only takes the focus
         // away from the field; the sheet opens on the second tap. Short wait, re-tap, then the long wait.
-        Duration open = conditional ? Duration.ofSeconds(10) : Duration.ofSeconds(15);
-        boolean opened = WaitUtils.condition(() -> confirm.isDisplayed(Duration.ofMillis(300))
-                || error.isShown(Duration.ofMillis(300)), open);
-        if (!opened && conditional) {
+        // 06/12/2026 iOS prod: the first tap never opened the sheet of a conditional order and the re-tap opened it
+        // within 1 s (8/8 orders) - the old 10 s first wait cost ~9 s per conditional order.
+        Duration open = conditional ? CONDITIONAL_FIRST_WAIT : Duration.ofSeconds(15);
+        boolean[] errorShown = {false};
+        java.util.function.Supplier<Boolean> openedCheck = () -> {
+            if (confirm.isDisplayed(Duration.ofMillis(300))) {
+                return true;
+            }
+            errorShown[0] = error.isShown(Duration.ofMillis(300));
+            return errorShown[0];
+        };
+        boolean opened = WaitUtils.condition(openedCheck, open);
+        if (!opened && conditional && !openedCheck.get()) { // checked again right before re-tapping: never tap twice
             open = Duration.ofSeconds(ConfigReader_conditionalWait());
-            log.warn("Lệnh điều kiện: chưa mở xác nhận sau 10s - bấm {} lần nữa (chờ tối đa {}s)", submit, open.getSeconds());
+            log.warn("Lệnh điều kiện: chưa mở xác nhận sau {}s - bấm {} lần nữa (chờ tối đa {}s)",
+                    CONDITIONAL_FIRST_WAIT.getSeconds(), submit, open.getSeconds());
             scrollTo(submit);
             tap(submit);
-            WaitUtils.condition(() -> confirm.isDisplayed(Duration.ofMillis(300))
-                    || error.isShown(Duration.ofMillis(300)), open);
+            WaitUtils.condition(openedCheck, open);
         }
         // Seen on UAT: the "Xác nhận đặt lệnh" sheet opens and an error dialog (e.g. E_SYSTEM_ERROR) pops up ON TOP
         // of it. The modal hides the sheet's semantics, so close the error first, then look for the sheet again.
+        // (kept even when the sheet was seen first: the error can pop up a moment later)
         String shown = null;
-        if (error.isShown(Duration.ofMillis(500))) {
+        if (errorShown[0] || error.isShown(Duration.ofMillis(500))) {
             try {
                 shown = error.getMessage();
             } catch (RuntimeException e) { // the dialog re-rendered while reading it
@@ -840,6 +885,9 @@ public class OrderFormScreen extends BaseScreen {
     }
 
     private String lastPreConfirmError;
+
+    /** First wait for the confirmation sheet of a conditional order before tapping MUA/BÁN once more. */
+    private static final Duration CONDITIONAL_FIRST_WAIT = Duration.ofSeconds(4);
 
     /** order.conditional.confirm.wait (seconds) - wait for the confirmation sheet of a conditional order. */
     private static long ConfigReader_conditionalWait() {
