@@ -59,22 +59,45 @@ public final class AppConfig {
         return ConfigReader.getBool("order.submit.enabled", false);
     }
 
+    // ------------------------------------------------------------------ account profile (KH / Môi giới)
+
+    public static final String PROFILE_BROKER = "broker";
+
+    /**
+     * True while the broker (Môi giới) profile is active: login uses BROKER_USERNAME / BROKER_PASSWORD, the order
+     * confirm uses BROKER_ORDER_PIN and every other key may be overridden as broker.&lt;key&gt; (see ConfigReader).
+     */
+    public static boolean isBroker() {
+        return PROFILE_BROKER.equals(ConfigReader.profile());
+    }
+
+    /** Customer account the broker trades for, e.g. 002C123456 (BROKER_CUSTOMER_ACCOUNT). */
+    public static String brokerCustomerAccount() {
+        return ConfigReader.getRequired("broker.customer.account");
+    }
+
+    /** Login / PIN keys of the active profile. Broker keys never fall back to the customer's (.env BSC_*). */
+    private static String credKey(String customerKey, String brokerKey) {
+        return isBroker() ? brokerKey : customerKey;
+    }
+
     public static String username() {
-        return ConfigReader.getRequired("bsc.username");
+        return ConfigReader.getRequired(credKey("bsc.username", "broker.username"));
     }
 
     public static String password() {
-        return ConfigReader.getRequired("bsc.password");
+        return ConfigReader.getRequired(credKey("bsc.password", "broker.password"));
     }
 
-    /** Order PIN (BSC_ORDER_PIN in .env). Null = tester types the PIN on the phone. Never log it. */
+    /** Order PIN (BSC_ORDER_PIN / BROKER_ORDER_PIN in .env). Null = tester types the PIN on the phone. Never log it. */
     public static String orderPin() {
-        return credentialsDisabled() ? null : ConfigReader.get("bsc.order.pin");
+        return credentialsDisabled() ? null : ConfigReader.get(credKey("bsc.order.pin", "broker.order.pin"));
     }
 
     public static boolean hasCredentials() {
         return !credentialsDisabled()
-                && ConfigReader.get("bsc.username") != null && ConfigReader.get("bsc.password") != null;
+                && ConfigReader.get(credKey("bsc.username", "broker.username")) != null
+                && ConfigReader.get(credKey("bsc.password", "broker.password")) != null;
     }
 
     /**

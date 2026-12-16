@@ -5,6 +5,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -12,15 +14,21 @@ import java.util.Map;
 
 /**
  * Minimal RFC-4180 CSV reader for test data edited in Excel (UTF-8, optional BOM, ',' or ';' separator,
- * quoted fields). Lines starting with '#' and empty lines are ignored.
+ * quoted fields). Lines starting with '#' and empty lines are ignored. Source: a file on disk or the classpath.
  */
 public final class CsvReader {
 
     private CsvReader() {
     }
 
+    /**
+     * Reads a CSV from a file on disk when {@code resourcePath} is an existing file (imported data, e.g.
+     * {@code -Dfund.orders.file=/Users/me/lenh_ccq.csv}), otherwise from the classpath ({@code testdata/...}).
+     */
     public static List<Map<String, String>> read(String resourcePath) {
-        try (InputStream in = CsvReader.class.getClassLoader().getResourceAsStream(resourcePath)) {
+        Path file = Path.of(resourcePath);
+        try (InputStream in = Files.isRegularFile(file) ? Files.newInputStream(file)
+                : CsvReader.class.getClassLoader().getResourceAsStream(resourcePath)) {
             if (in == null) {
                 throw new IllegalStateException("Test data not found: " + resourcePath);
             }

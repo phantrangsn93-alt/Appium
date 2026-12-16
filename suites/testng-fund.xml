@@ -1,0 +1,16 @@
+<!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd">
+<!--
+  CHỨNG CHỈ QUỸ - tab Trang chủ / Sổ lệnh / Tiện ích / Tài sản (chỉ xem) + lệnh Mua / Bán / Chuyển đổi / định kỳ.
+  Dữ liệu: testdata/fund_orders.csv hoặc file import (tools/run-orders.sh fund <file.xlsx|csv>)
+    Chỉ form định kỳ (không gửi lệnh):   mvn test -Dsuite=testng-fund.xml
+    Lệnh thường thật + huỷ:             mvn test -Dsuite=testng-fund.xml -Dfund.order.submit.enabled=true
+    Đăng ký định kỳ thật (tạm):         thêm -Dfund.periodic.submit.enabled=true
+-->
+<suite name="BSC Chứng chỉ quỹ" verbose="1">
+    <test name="Chứng chỉ quỹ" preserve-order="true">
+        <classes>
+            <class name="vn.bsc.automation.tests.fund.FundTabsTest"/>
+            <class name="vn.bsc.automation.tests.fund.FundOrderTest"/>
+        </classes>
+    </test>
+</suite>

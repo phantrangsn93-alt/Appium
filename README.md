@@ -56,6 +56,7 @@ mvn test -Dsuite=testng-transaction.xml         # Giao dịch: đăng nhập →
 mvn test -Dsuite=testng-orders.xml              # Chỉ đặt / sửa / huỷ lệnh (-Dorders.include=EX02_LO -Dactions.include=none)
 mvn test -Dsuite=testng-menu-tx.xml -Dorder.submit.enabled=true  # Giao dịch Menu THẬT + màn giao dịch cần điều kiện
 mvn test -Dsuite=testng-cleanup.xml             # Công cụ huỷ các lệnh do test tạo còn treo
+mvn test -Dsuite=testng-broker.xml -Dbroker.order.submit.enabled=true  # Môi giới: đăng nhập MG -> chọn KH -> đặt/sửa/huỷ lệnh cho KH
 mvn test -Dsuite=testng-unit.xml                # Unit test framework + quy tắc giao dịch (không cần thiết bị)
 mvn checkstyle:check                            # Quy ước code (cũng chạy tự động ở mỗi lần build)
 mvn test -Denv=prod -Dplatform.name=iOS ...     # Ghi đè cấu hình / chạy trên iPhone (xem mục iOS)
@@ -262,3 +263,51 @@ hai class này **phụ thuộc thứ tự** trong suite giao dịch.
 Kiểm chứng trên thiết bị: đặt / sửa / huỷ lệnh thật (iOS + Android, production); Thị trường / Bảng giá và các màn
 Menu chỉ đọc trên Android. Giao dịch Menu theo quy tắc mục 8b: cần chạy thật trong giờ giao dịch.
 
+
+## Môi giới (suites/testng-broker.xml)
+
+Luồng: **MG01** đăng nhập tài khoản MG → **MG02** chọn tài khoản KH → đặt / sửa / huỷ / huỷ tất cả lệnh cho KH
+(cùng dữ liệu `orders.csv`, `order_actions.csv` và cùng tiêu chí kiểm tra như luồng KH) → tự huỷ lệnh test → đăng xuất MG.
+
+| Cấu hình (.env) | Ý nghĩa |
+|---|---|
+| `BROKER_USERNAME`, `BROKER_PASSWORD` | Tài khoản MG (trống = người kiểm thử nhập tay). Không bao giờ dùng `BSC_*` của KH |
+| `BROKER_ORDER_PIN` | PIN đặt lệnh của MG (trống = nhập tay) |
+| `BROKER_CUSTOMER_ACCOUNT` | Tài khoản KH được chọn để giao dịch, vd. `002C123456` (bắt buộc) |
+| `BROKER_SUBACCOUNT_COSO/_MARGIN/_PHAISINH`, `BROKER_ORDER_SUBACCOUNT_SELL` | Tiểu khoản của KH đó (trống = giá trị chung) |
+
+- Mọi khoá cấu hình khác cũng ghi đè được bằng `broker.<khoá>` (vd. `-Dbroker.orders.include=EX02_LO`).
+- Đặt lệnh thật cho KH chỉ khi `-Dbroker.order.submit.enabled=true`; MG không bao giờ retry (`broker.retry.max.count=0`).
+- Màn chọn khách hàng **chưa khảo sát** (`BrokerCustomerScreen`): test thử tự động (mở header → tìm mã TK → chọn),
+  không được thì dừng chờ người kiểm thử chọn tay; kết quả luôn kiểm tra header hiển thị đúng mã TK KH.
+
+## Chứng chỉ quỹ (suites/testng-fund.xml)
+
+**Tab (chỉ xem)** - `FundTabsTest`: Trang chủ (danh sách quỹ, tìm kiếm, lọc loại quỹ, Đang nắm giữ), Sổ lệnh (Lệnh thường,
+Lịch sử, Chương trình định kỳ), Tiện ích (Sao kê, Lãi lỗ đã thực hiện, Xác nhận lệnh), Tài sản (tổng giá trị, lãi/lỗ).
+
+**Lệnh** - `FundOrderTest`, dữ liệu `testdata/fund_orders.csv` (1 dòng = 1 testcase):
+
+| Loại | Testcase | Gửi lệnh thật |
+|---|---|---|
+| Mua thường (TKCK / CK thủ công) | `buyAndCancel`: form, xác nhận, thông báo, Sổ lệnh, huỷ, Lịch sử "Đã hủy" | `--submit` |
+| Mua định kỳ - Hàng tuần / 2 tuần 1 lần / Hàng tháng / Hàng quý | `periodicForm` (Chu kỳ, Lặp vào theo chu kỳ, PT thanh toán khoá TKCK) | không |
+| | `periodicRegisterAndCancel` (TẠM: bước huỷ làm tay) | `--submit --periodic` |
+| Bán / Chuyển đổi | `sellSwitchForm` (form, danh sách mã chỉ gồm quỹ đang nắm giữ) | không |
+| | `sellSwitchAndCancel` (TẠM, cần đang nắm giữ mã - không có thì Bỏ qua) | `--submit` |
+
+Mã người giới thiệu: cột `referral` của dòng; trống = `fund.referral.code` (.env `FUND_REFERRAL_CODE`); `NONE` = không nhập.
+
+### Chạy lệnh từ file import (Excel / CSV) - `tools/run-orders.sh`
+
+```bash
+tools/run-orders.sh template fund ~/Desktop/lenh_ccq.xlsx      # file mẫu: dữ liệu hiện tại + sheet "Huong dan"
+tools/run-orders.sh check fund ~/Desktop/lenh_ccq.xlsx         # chỉ kiểm tra dữ liệu
+tools/run-orders.sh fund ~/Desktop/lenh_ccq.xlsx               # chạy, KHÔNG gửi lệnh (kiểm tra form)
+tools/run-orders.sh fund ~/Desktop/lenh_ccq.xlsx --submit --include 'CCQ0[12].*' --referral BSC001
+tools/run-orders.sh stock ~/Desktop/lenh_coso.xlsx --actions ~/Desktop/sua_huy.xlsx --submit   # lệnh cơ sở
+```
+Thêm loại lệnh = thêm dòng vào file (Excel lưu .xlsx hoặc CSV UTF-8). Script đổi Excel sang CSV (`target/import/`),
+kiểm tra cột / giá trị, hỏi xác nhận `YES` trước khi gửi lệnh thật, rồi chạy Maven (iOS mặc định, `--android`, `--env`).
+Tương đương Maven: `-Dfund.orders.file=` / `-Dorders.file=` / `-Dorder.actions.file=` (đường dẫn file trên máy).
+Chỉ huỷ lệnh do chính lần chạy tạo ra (khớp Số hiệu lệnh trên màn xác nhận huỷ); lệnh còn sót được huỷ cuối lớp test.

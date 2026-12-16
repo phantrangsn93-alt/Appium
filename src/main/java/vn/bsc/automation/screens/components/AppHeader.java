@@ -23,9 +23,16 @@ public class AppHeader extends BaseScreen {
 
     /** "Nguyễn Văn A - 002C123456\nMR90_BSC - 0001000007" (logged in) or "BIDV Securities" (guest). */
     public String getAccountText() {
-        return getDesc(Locators.xpath(
-                "(//*[@content-desc='Mở menu di chuyển']/preceding::*[string-length(@content-desc)>0])[1]"));
+        return getDesc(accountText);
     }
+
+    /** Taps the "Tên - Mã TK" block (broker: opens the customer picker - to be confirmed by the UI survey). */
+    public void tapAccount() {
+        tap(accountText);
+    }
+
+    private final By accountText = Locators.xpath(
+            "(//*[@content-desc='Mở menu di chuyển']/preceding::*[string-length(@content-desc)>0])[1]");
 
     public MenuScreen openMenu() {
         MenuScreen menu = new MenuScreen();

@@ -80,7 +80,7 @@ public class ExcelOrderTest extends LoggedInBaseTest {
         // -Dorders.include=<regex on id>, e.g. "EX1[0-5].*" = conditional orders only
         Pattern include = Pattern.compile(
                 ConfigReader.get("orders.include", ".*"));
-        return OrderCase.load("testdata/orders.csv").stream()
+        return OrderCase.load(ConfigReader.get("orders.file", "testdata/orders.csv")).stream()
                 .filter(OrderCase::enabled).filter(c -> include.matcher(c.id()).matches())
                 .filter(c -> !c.inConditionalBook()) // LO-GTC goes with the conditional orders (tab Điều kiện)
                 .map(c -> new Object[]{c}).toArray(Object[][]::new);
@@ -91,7 +91,7 @@ public class ExcelOrderTest extends LoggedInBaseTest {
     public Object[][] conditionalOrders() {
         Pattern include = Pattern.compile(
                 ConfigReader.get("orders.include", ".*"));
-        return OrderCase.load("testdata/orders.csv").stream()
+        return OrderCase.load(ConfigReader.get("orders.file", "testdata/orders.csv")).stream()
                 .filter(OrderCase::enabled).filter(c -> include.matcher(c.id()).matches())
                 .filter(OrderCase::inConditionalBook) // Stop Limit / Trailing Stop / OCO / TP/SL / LO-GTC
                 .map(c -> new Object[]{c}).toArray(Object[][]::new);
@@ -102,7 +102,7 @@ public class ExcelOrderTest extends LoggedInBaseTest {
         // -Dactions.include=<regex on id>; "none" skips modify/cancel (e.g. when running a subset of orders)
         Pattern include = Pattern.compile(
                 ConfigReader.get("actions.include", ".*"));
-        return OrderActionCase.load("testdata/order_actions.csv").stream()
+        return OrderActionCase.load(ConfigReader.get("order.actions.file", "testdata/order_actions.csv")).stream()
                 .filter(OrderActionCase::enabled).filter(a -> include.matcher(a.id()).matches())
                 // all MODIFY cases first (they need live orders), then CANCEL, CANCEL_ALL last; stable within a group
                 .sorted(Comparator.comparingInt(a -> a.action().ordinal()))

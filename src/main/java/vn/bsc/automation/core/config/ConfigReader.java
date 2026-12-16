@@ -55,7 +55,35 @@ public final class ConfigReader {
         return key.toUpperCase().replace('.', '_').replace('-', '_');
     }
 
+    /**
+     * Active account profile (e.g. {@code broker}) or null. With a profile, every key is first looked up as
+     * {@code <profile>.<key>} (env {@code BROKER_SUBACCOUNT_COSO}...), then as the plain key.
+     * Set for the whole run: {@code -Daccount.profile=broker}, or by a test class via {@link #setProfile}.
+     */
+    private static volatile String profile = resolve("account.profile");
+
+    public static void setProfile(String name) {
+        profile = isBlank(name) ? null : name.trim();
+    }
+
+    public static String profile() {
+        return profile;
+    }
+
     public static String get(String key, String defaultValue) {
+        String p = profile;
+        if (p != null && !key.startsWith(p + ".")) {
+            String v = resolve(p + "." + key);
+            if (v != null) {
+                return v;
+            }
+        }
+        String v = resolve(key);
+        return v == null ? defaultValue : v;
+    }
+
+    /** -D property > env / .env > properties; null when blank everywhere. */
+    private static String resolve(String key) {
         String v = System.getProperty(key);
         if (isBlank(v)) {
             v = DOTENV.get(envKey(key), null); // Dotenv also falls back to System.getenv
@@ -63,7 +91,7 @@ public final class ConfigReader {
         if (isBlank(v)) {
             v = PROPS.getProperty(key);
         }
-        return isBlank(v) ? defaultValue : v.trim();
+        return isBlank(v) ? null : v.trim();
     }
 
     public static String get(String key) {
@@ -73,8 +101,10 @@ public final class ConfigReader {
     public static String getRequired(String key) {
         String v = get(key);
         if (isBlank(v)) {
+            String hint = profile == null || key.startsWith(profile + ".") ? ""
+                    : " (or " + envKey(profile + "." + key) + " for profile '" + profile + "')";
             throw new IllegalStateException("Required config '" + key + "' (env: " + envKey(key)
-                    + ") is not set. Fill it in .env or pass -D" + key + "=...");
+                    + ")" + hint + " is not set. Fill it in .env or pass -D" + key + "=...");
         }
         return v;
     }

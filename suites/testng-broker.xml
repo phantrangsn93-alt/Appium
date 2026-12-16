@@ -1,0 +1,17 @@
+<!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd">
+<!--
+  MÔI GIỚI - đăng nhập MG -> chọn tài khoản KH -> đặt / sửa / huỷ / huỷ tất cả lệnh cho KH (như luồng KH).
+    MG01 Đăng nhập tài khoản MG          (BROKER_USERNAME / BROKER_PASSWORD)
+    MG02 Chọn tài khoản KH               (BROKER_CUSTOMER_ACCOUNT)
+    Lệnh: testdata/orders.csv + order_actions.csv (lọc: -Dbroker.orders.include=EX02_LO -Dbroker.actions.include=...)
+  Chạy riêng (không gộp với suite KH): mvn test -Dsuite=testng-broker.xml -Dbroker.order.submit.enabled=true
+  Không có -Dbroker.order.submit.enabled=true: chỉ chạy MG01, MG02 (lệnh bị Bỏ qua).
+-->
+<suite name="BSC Môi giới" verbose="1">
+    <test name="Môi giới" preserve-order="true">
+        <classes>
+            <class name="vn.bsc.automation.tests.broker.BrokerLoginTest"/>
+            <class name="vn.bsc.automation.tests.broker.BrokerOrderTest"/>
+        </classes>
+    </test>
+</suite>
