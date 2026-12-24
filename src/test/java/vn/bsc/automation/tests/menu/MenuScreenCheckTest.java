@@ -33,6 +33,11 @@ import java.util.List;
 @Feature("Menu - giao dịch cần điều kiện (kiểm tra màn, chỉ xem)")
 public class MenuScreenCheckTest extends MenuSequenceBaseTest {
 
+    @Override
+    protected String accountProfile() {
+        return vn.bsc.automation.core.config.AppConfig.PROFILE_STOCK;
+    }
+
     @DataProvider(name = "screens")
     public Object[][] screens() {
         List<Object[]> rows = new ArrayList<>();

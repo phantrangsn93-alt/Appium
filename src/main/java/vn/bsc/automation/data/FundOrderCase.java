@@ -95,10 +95,21 @@ public record FundOrderCase(String id, boolean enabled, Side side, Mode mode, St
             require(val(r, "quantity") != null, id, side.label + " cần quantity (số CCQ, MIN hoặc ALL)");
         }
         return new FundOrderCase(id, Boolean.parseBoolean(def(val(r, "enabled"), "true")), side, mode,
-                r.get("fund").trim(), val(r, "toFund"), payment,
+                resolveFund(r.get("fund").trim()), resolveFund(val(r, "toFund")), payment,
                 amount == null || "MIN".equalsIgnoreCase(amount) ? null : Long.parseLong(amount.replace(",", "")),
                 val(r, "quantity"), cycle, val(r, "repeatOn"), val(r, "repeatDay"), val(r, "subAccount"),
                 val(r, "referral"), def(val(r, "description"), ""));
+    }
+
+    /**
+     * "$fund.code" -> the fund of the environment (config fund.code: prod DFVN-FIX, UAT VCBFMGF...): the fund lists of
+     * production and UAT differ (18/12/2026: DFVN-FIX does not exist on UAT). A plain code is used as it is.
+     */
+    static String resolveFund(String v) {
+        if (v == null || !v.startsWith("$")) {
+            return v;
+        }
+        return ConfigReader.getRequired(v.substring(1));
     }
 
     private static String val(Map<String, String> r, String k) {

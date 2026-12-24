@@ -3,6 +3,7 @@ package vn.bsc.automation.flows;
 import io.qameta.allure.Allure;
 import io.qameta.allure.Step;
 import org.testng.SkipException;
+import vn.bsc.automation.core.utils.WaitUtils;
 import vn.bsc.automation.data.FundOrderCase;
 import vn.bsc.automation.data.FundOrderCase.Side;
 import vn.bsc.automation.screens.FundCertificateScreen;
@@ -92,6 +93,7 @@ public class FundOrderFlow {
         if (c.payment() == FundOrderCase.Payment.TKCK && c.subAccount() != null) {
             form.select(FundOrderScreen.SUB_ACCOUNT, c.subAccount());
         }
+        WaitUtils.condition(() -> form.minimumAmount().isPresent(), java.time.Duration.ofSeconds(15)); // "Tối thiểu -" while loading
         long min = form.minimumAmount().orElseThrow(() -> new AssertionError("Form không hiển thị số tiền tối thiểu"));
         long amount = c.usesMinimum() ? min : c.amount();
         Allure.parameter("Số tiền tối thiểu", min);

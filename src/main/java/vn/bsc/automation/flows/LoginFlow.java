@@ -87,7 +87,14 @@ public class LoginFlow {
     public MarketScreen ensureLoggedIn() {
         AppState s = detectState();
         if (s == AppState.LOGGED_IN) {
-            return new MarketScreen();
+            if (!isWrongAccount()) {
+                return new MarketScreen();
+            }
+            // another business area's account is logged in (CCQ / cơ sở / phái sinh accounts differ): switch
+            LOG.info("Đang đăng nhập tài khoản khác với tài khoản của profile '{}' - đăng xuất và đăng nhập lại",
+                    vn.bsc.automation.core.config.ConfigReader.profile());
+            logout();
+            s = detectState();
         }
         if (!AppConfig.hasCredentials()) {
             return loginManually();
@@ -96,6 +103,23 @@ public class LoginFlow {
             openLoginFromGuest();
         }
         return loginWithValidAccount();
+    }
+
+    /**
+     * True when the header shows an account other than the active profile's (only checked when that account is
+     * configured; an unknown expected account is never treated as wrong).
+     */
+    public boolean isWrongAccount() {
+        if (!AppConfig.hasCredentials()) {
+            return false;
+        }
+        try {
+            // broker: the header shows the selected CUSTOMER ("Tên KH - 002C..."), never the broker username
+            String expected = AppConfig.isBroker() ? AppConfig.brokerCustomerAccount() : AppConfig.username();
+            return expected != null && !expected.isBlank() && !new AppHeader().showsAccount(expected);
+        } catch (RuntimeException e) {
+            return false;
+        }
     }
 
     /** Excel steps 2-3: Menu -> "Đăng nhập" (guest mode). */
@@ -124,9 +148,18 @@ public class LoginFlow {
      */
     @Step("Đăng nhập qua Menu bằng tài khoản khác")
     public MarketScreen loginViaMenuWithOtherAccount() {
+        return loginViaMenuWithOtherAccount(() -> false);
+    }
+
+    /**
+     * Same as {@link #loginViaMenuWithOtherAccount()}; {@code landedElsewhere} accepts another first screen after
+     * login (broker: the customer list "Thông tin và số lưu ký" instead of the main screen).
+     */
+    public MarketScreen loginViaMenuWithOtherAccount(java.util.function.BooleanSupplier landedElsewhere) {
         if (!AppConfig.hasCredentials()) {
             return loginManually();
         }
+        refuseKnownBadCredentials(AppConfig.username());
         openLoginViaMenu();
         loginScreen.useFullForm();
         loginScreen.clearUsername();
@@ -134,13 +167,16 @@ public class LoginFlow {
         loginScreen.enterPassword(AppConfig.password());
         loginScreen.tapLogin();
         boolean ok = WaitUtils.condition(() -> {
-            if (isLoggedInNow()) {
+            if (isLoggedInNow() || landedElsewhere.getAsBoolean()) {
                 return true;
             }
             if (dialog.isShown(Duration.ofMillis(300))) {
                 String msg = dialog.getMessage();
                 dismissDialogIfAny();
                 if (loginScreen.isDisplayed(Duration.ofSeconds(1))) {
+                    if (WRONG_CREDENTIALS.matcher(msg).find() && AppConfig.hasCredentials()) {
+                        BAD_CREDENTIALS.add(AppConfig.username());
+                    }
                     throw new AssertionError("Đăng nhập thất bại: " + msg);
                 }
             }
@@ -178,6 +214,9 @@ public class LoginFlow {
                 String msg = dialog.getMessage();
                 dismissDialogIfAny();
                 if (loginScreen.isDisplayed(Duration.ofSeconds(1))) {
+                    if (WRONG_CREDENTIALS.matcher(msg).find() && AppConfig.hasCredentials()) {
+                        BAD_CREDENTIALS.add(AppConfig.username());
+                    }
                     throw new AssertionError("Đăng nhập thất bại: " + msg);
                 }
             }
@@ -204,19 +243,45 @@ public class LoginFlow {
 
     @Step("Đăng nhập bằng tài khoản hợp lệ (.env)")
     public MarketScreen loginWithValidAccount() {
+        String user = AppConfig.username();
+        refuseKnownBadCredentials(user);
         loginScreen.waitUntilLoaded();
-        loginScreen.loginAs(AppConfig.username(), AppConfig.password());
+        loginScreen.loginAs(user, AppConfig.password());
+        String[] refused = {null};
         boolean ok = WaitUtils.condition(() -> {
             if (bottomNav.isDisplayed(Duration.ofMillis(500)) && !WaitUtils.isVisible(GUEST_HEADER, Duration.ofMillis(200))) {
                 return true;
             }
+            if (dialog.isShown(Duration.ofMillis(300)) && WRONG_CREDENTIALS.matcher(dialog.getMessage()).find()) {
+                refused[0] = dialog.getMessage();
+                dismissDialogIfAny();
+                return true; // stop at once: never retry a wrong password
+            }
             dismissDialogIfAny(); // e.g. "enable biometric login?" or promo popup after login
             return false;
         }, AppConfig.appLaunchTimeout());
+        if (refused[0] != null) {
+            BAD_CREDENTIALS.add(user);
+            throw new AssertionError("Đăng nhập " + user + " bị từ chối: " + refused[0].replace("\n", " ")
+                    + " - KHÔNG thử lại tài khoản này trong lần chạy (tránh khoá tài khoản). Kiểm tra mật khẩu trong .env");
+        }
         if (!ok) {
             throw new AssertionError("Login with valid account did not reach the main screen");
         }
         return new MarketScreen();
+    }
+
+    /** Wrong username / password answers of the app. */
+    private static final java.util.regex.Pattern WRONG_CREDENTIALS = java.util.regex.Pattern.compile(
+            "(?i)(mật khẩu không đúng|sai mật khẩu|tài khoản.*(bị khoá|bị khóa|tạm khoá|tạm khóa))");
+    /** Accounts refused in this run: no second attempt (each wrong attempt counts towards locking the account). */
+    private static final java.util.Set<String> BAD_CREDENTIALS = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    private static void refuseKnownBadCredentials(String user) {
+        if (BAD_CREDENTIALS.contains(user)) {
+            throw new org.testng.SkipException("Tài khoản " + user + " đã bị từ chối đăng nhập trong lần chạy này - "
+                    + "không thử lại (tránh khoá). Sửa mật khẩu trong .env rồi chạy lại");
+        }
     }
 
     @Step("Đảm bảo đang ở màn hình đăng nhập")

@@ -29,6 +29,11 @@ import java.util.List;
 @Feature("Quản lý tài khoản / Cài đặt (chỉ đọc)")
 public class AccountInfoTest extends MenuSequenceBaseTest {
 
+    @Override
+    protected String accountProfile() {
+        return vn.bsc.automation.core.config.AppConfig.PROFILE_STOCK;
+    }
+
     @DataProvider(name = "screens")
     public Object[][] screens() {
         List<Object[]> rows = new ArrayList<>();

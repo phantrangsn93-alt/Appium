@@ -72,7 +72,25 @@ public class SearchScreen extends BaseScreen {
         DeviceActions.tap(el);
         DeviceActions.clear(el);
         el.sendKeys(keyword);
+        String now = find(input).getText();
+        if (now != null && !Locators.nfc(now).equals(Locators.nfc(keyword))
+                && DriverManagerAccess.driver() instanceof io.appium.java_client.android.AndroidDriver android) {
+            // clear() leaves the previous keyword in this Flutter field on Android (17/12/2026): native DEL keys
+            DeviceActions.tap(find(input));
+            for (int i = 0; i < now.length() + 2; i++) {
+                android.pressKey(new io.appium.java_client.android.nativekey.KeyEvent(
+                        io.appium.java_client.android.nativekey.AndroidKey.DEL));
+            }
+            find(input).sendKeys(keyword); // element input: Vietnamese letters (W3C key events cannot type them)
+        }
         return this;
+    }
+
+    /** Driver access for the Android-only branch above. */
+    private static final class DriverManagerAccess {
+        static org.openqa.selenium.WebDriver driver() {
+            return vn.bsc.automation.core.driver.DriverManager.getDriver();
+        }
     }
 
     /**

@@ -62,6 +62,10 @@ public final class AppConfig {
     // ------------------------------------------------------------------ account profile (KH / Môi giới)
 
     public static final String PROFILE_BROKER = "broker";
+    /** Account per business area (.env FUND_*, STOCK_*, DERIVATIVE_*); empty -> the default account BSC_*. */
+    public static final String PROFILE_FUND = "fund";
+    public static final String PROFILE_STOCK = "stock";
+    public static final String PROFILE_DERIVATIVE = "derivative";
 
     /**
      * True while the broker (Môi giới) profile is active: login uses BROKER_USERNAME / BROKER_PASSWORD, the order
@@ -76,28 +80,43 @@ public final class AppConfig {
         return ConfigReader.getRequired("broker.customer.account");
     }
 
-    /** Login / PIN keys of the active profile. Broker keys never fall back to the customer's (.env BSC_*). */
-    private static String credKey(String customerKey, String brokerKey) {
-        return isBroker() ? brokerKey : customerKey;
+    /**
+     * Key of a credential (username / password / order.pin) for the active profile:
+     * <ul>
+     *   <li>broker: broker.&lt;cred&gt; ONLY (never the customer's BSC_*);</li>
+     *   <li>fund / stock / derivative: &lt;profile&gt;.&lt;cred&gt; (FUND_USERNAME, STOCK_PASSWORD, DERIVATIVE_ORDER_PIN...)
+     *       when that profile's USERNAME is set - the three values always come from the same account;</li>
+     *   <li>otherwise the default account bsc.&lt;cred&gt; (BSC_USERNAME...).</li>
+     * </ul>
+     */
+    private static String credKey(String cred) {
+        String p = ConfigReader.profile();
+        if (PROFILE_BROKER.equals(p)) {
+            return "broker." + cred;
+        }
+        if (p != null && ConfigReader.getOwn(p + ".username") != null) {
+            return p + "." + cred;
+        }
+        return "bsc." + cred;
     }
 
     public static String username() {
-        return ConfigReader.getRequired(credKey("bsc.username", "broker.username"));
+        return ConfigReader.getRequired(credKey("username"));
     }
 
     public static String password() {
-        return ConfigReader.getRequired(credKey("bsc.password", "broker.password"));
+        return ConfigReader.getRequired(credKey("password"));
     }
 
-    /** Order PIN (BSC_ORDER_PIN / BROKER_ORDER_PIN in .env). Null = tester types the PIN on the phone. Never log it. */
+    /** Order PIN of the active account. Null = tester types the PIN on the phone. Never log it. */
     public static String orderPin() {
-        return credentialsDisabled() ? null : ConfigReader.get(credKey("bsc.order.pin", "broker.order.pin"));
+        return credentialsDisabled() ? null : ConfigReader.get(credKey("order.pin"));
     }
 
     public static boolean hasCredentials() {
         return !credentialsDisabled()
-                && ConfigReader.get(credKey("bsc.username", "broker.username")) != null
-                && ConfigReader.get(credKey("bsc.password", "broker.password")) != null;
+                && ConfigReader.get(credKey("username")) != null
+                && ConfigReader.get(credKey("password")) != null;
     }
 
     /**

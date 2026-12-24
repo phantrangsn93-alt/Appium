@@ -1,0 +1,36 @@
+<!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd">
+<!--
+  CÁC TESTCASE BỔ SUNG theo "Testcase mặc định APP.xlsx" (16-17/12/2026) + Chứng chỉ quỹ.
+  Chỉ gửi lệnh thật ở FundOrderTest.buyAndCancel khi có -Dfund.order.submit.enabled=true (UAT: được phép 18/12/2026).
+  Chạy: tools/run-flow.sh không dùng; chạy trực tiếp:
+    mvn test -Dsuite=case-bo-sung.xml -Dplatform.name=Android -Denv=uat
+  Tài khoản: cơ sở (STOCK_*) cho phần 1, CCQ (FUND_*) cho phần 2 - framework tự đổi tài khoản.
+  Môi giới (MG00-MG02) chưa có trong suite: cần BROKER_* trong .env.
+-->
+<suite name="Testcase bổ sung - Testcase mặc định APP + CCQ" verbose="1">
+    <test name="1. Tài khoản cơ sở: đăng nhập, menu, tìm kiếm, thị trường, đặt lệnh (kiểm tra form), menu" preserve-order="true">
+        <classes>
+            <class name="vn.bsc.automation.tests.navigation.NavigationTest">
+                <methods><include name="menuShowsProfileAndAllItems"/></methods>
+            </class>
+            <class name="vn.bsc.automation.tests.search.SearchTest">
+                <methods><include name="searchEdgeCases"/></methods>
+            </class>
+            <class name="vn.bsc.automation.tests.market.MarketCheckTest"/>
+            <class name="vn.bsc.automation.tests.order.OrderFormCheckTest"/>
+            <class name="vn.bsc.automation.tests.menu.MenuCheckTest"/>
+            <class name="vn.bsc.automation.tests.login.LoginTest">
+                <methods><include name="passwordVisibilityToggle"/><include name="backAfterLogoutStaysOnLogin"/></methods>
+            </class>
+        </classes>
+    </test>
+    <test name="2. Tài khoản CCQ: Chứng chỉ quỹ (Trang chủ, Sổ lệnh, Tiện ích, Tài sản, form định kỳ, form Bán/Chuyển đổi)" preserve-order="true">
+        <classes>
+            <class name="vn.bsc.automation.tests.fund.FundTabsTest"/>
+            <class name="vn.bsc.automation.tests.fund.FundOrderTest">
+                <!-- buyAndCancel sends a REAL CCQ buy and cancels it: only with -Dfund.order.submit.enabled=true (UAT) -->
+                <methods><include name="periodicForm"/><include name="sellSwitchForm"/><include name="buyAndCancel"/></methods>
+            </class>
+        </classes>
+    </test>
+</suite>

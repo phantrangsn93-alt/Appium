@@ -38,7 +38,7 @@ public class FundInfoScreen extends FundScreen {
 
     /** Page title (top centre, e.g. "Sao kê chứng chỉ quỹ"). */
     public String title() {
-        return nodes().stream().filter(n -> n.y() < 110 && n.y() > 60 && lines(n).size() == 1 && n.x() > 60)
+        return nodes().stream().filter(n -> n.y() < pt(110) && n.y() > pt(60) && lines(n).size() == 1 && n.x() > pt(60))
                 .map(FundScreen::firstLine).findFirst().orElse("");
     }
 
@@ -61,7 +61,7 @@ public class FundInfoScreen extends FundScreen {
 
     /** The [from] — [to] date filter, empty when the page has none. */
     public Optional<LocalDate[]> dateRange() {
-        List<UiNode> dates = nodes().stream().filter(n -> DATE_LINE.matcher(firstLine(n)).matches() && n.y() < 230)
+        List<UiNode> dates = nodes().stream().filter(n -> DATE_LINE.matcher(firstLine(n)).matches() && n.y() < pt(230))
                 .sorted(java.util.Comparator.comparingInt(UiNode::x)).toList();
         if (dates.size() < 2) {
             return Optional.empty();
@@ -72,7 +72,7 @@ public class FundInfoScreen extends FundScreen {
 
     /** Placeholder of the fund filter ("Tất cả mã CCQ"). */
     public Optional<String> fundFilter() {
-        return nodes().stream().filter(n -> n.className().endsWith("EditText") && n.y() < 170)
+        return nodes().stream().filter(n -> n.className().endsWith("EditText") && n.y() < pt(170))
                 .map(n -> Locators.nfc(n.text() == null || n.text().isBlank() ? n.desc() : n.text()).trim()).findFirst();
     }
 }

@@ -24,7 +24,7 @@ public class MenuScreen extends BaseScreen {
 
     public static final String[] ITEMS = {
             "Giao dịch tiền", "Giao dịch chứng khoán", "Tiện ích", "Quản lý tài khoản",
-            "Bảo mật", "Cài đặt", "Hỗ trợ", "Ý kiến đóng góp", "Thông tin phần mềm", "BSC Mtrader"
+            "Bảo mật", "Cài đặt", "Hỗ trợ", "Ý kiến đóng góp", "Thông tin phần mềm", "Chứng chỉ quỹ", "BSC Mtrader"
     };
 
     private final By titleBar = Locators.classWithDesc("android.widget.Button", "Menu");

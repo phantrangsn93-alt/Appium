@@ -17,6 +17,11 @@ import vn.bsc.automation.screens.PortfolioScreen;
 @Feature("Sổ lệnh - Danh mục - Tài sản (chỉ đọc)")
 public class TradingInfoTest extends LoggedInBaseTest {
 
+    @Override
+    protected String accountProfile() {
+        return vn.bsc.automation.core.config.AppConfig.PROFILE_STOCK;
+    }
+
     @Test(groups = {"regression", "order"})
     @Severity(SeverityLevel.NORMAL)
     @Description("TC_INFO_01 - Sổ lệnh: tổng hợp và bộ lọc trạng thái")

@@ -283,6 +283,18 @@ public class OrderFormScreen extends BaseScreen {
             tapNode(selectedCardNode());
         }
         type(symbolInput, symbol);
+        if (!isVisible(suggestion(symbol), Duration.ofSeconds(3))
+                && driver() instanceof io.appium.java_client.android.AndroidDriver android) {
+            // set-text input does not always fire the Flutter field's onChanged on Android (18/12/2026: "AAA" in the
+            // field, no suggestion list): delete and type it again as key events, like the keyboard does
+            WebElement field = find(symbolInput);
+            DeviceActions.tap(field);
+            for (int i = 0; i < symbol.length() + 3; i++) {
+                android.pressKey(new io.appium.java_client.android.nativekey.KeyEvent(
+                        io.appium.java_client.android.nativekey.AndroidKey.DEL));
+            }
+            new org.openqa.selenium.interactions.Actions(android).sendKeys(symbol).perform();
+        }
         return this;
     }
 
@@ -753,6 +765,9 @@ public class OrderFormScreen extends BaseScreen {
             throw new AssertionError("Không thấy tiểu khoản " + name + " trong danh sách");
         }
         tapNode(option[0]);
+        // the picker sheet ("Tiểu khoản" + its own "Đóng" button) slides out for a moment: that "Đóng" is not an error
+        // dialog (18/12/2026 MG: header text was reported as "Hệ thống báo lỗi khi chọn tiểu khoản")
+        WaitUtils.waitInvisible(Locators.a11y("Tiểu khoản"), Duration.ofSeconds(3));
         failOnAppError("chọn tiểu khoản " + name);
         if (!WaitUtils.condition(() -> getSubAccount().startsWith(Locators.nfc(name) + " - "), Duration.ofSeconds(10))) {
             throw new AssertionError("Không chọn được tiểu khoản " + name);

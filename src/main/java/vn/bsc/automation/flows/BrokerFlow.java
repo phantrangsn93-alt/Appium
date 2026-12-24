@@ -2,7 +2,6 @@ package vn.bsc.automation.flows;
 
 import io.qameta.allure.Allure;
 import io.qameta.allure.Step;
-import org.openqa.selenium.By;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import vn.bsc.automation.core.config.AppConfig;
@@ -31,6 +30,8 @@ public class BrokerFlow {
 
     /** True once this run logged in with the broker account (an app left logged in as a customer is not reused). */
     private static volatile boolean brokerSession;
+    /** Set when a broker login failed in this run: later tests skip instead of logging in again and again. */
+    private static volatile String loginFailure;
 
     private final LoginFlow loginFlow = new LoginFlow();
     private final AppHeader header = new AppHeader();
@@ -40,27 +41,37 @@ public class BrokerFlow {
         ConfigReader.setProfile(AppConfig.PROFILE_BROKER);
     }
 
-    /** Logs out whatever account is open, then logs in with the broker account (MG01). */
+    /**
+     * Logs out whatever account is open, then logs in with the broker account (MG01). After the login the app opens
+     * the customer list "Thông tin và số lưu ký" (no main screen until a customer is picked).
+     */
     @Step("Đăng nhập tài khoản Môi giới")
     public void loginAsBroker() {
         requireProfile();
+        if (loginFailure != null) {
+            throw new org.testng.SkipException("Đăng nhập MG đã thất bại trong lần chạy này, không thử lại: " + loginFailure);
+        }
         if (loginFlow.detectState() == AppState.LOGGED_IN) {
             loginFlow.logout();
         }
         brokerSession = false;
         try {
-            loginFlow.loginViaMenuWithOtherAccount(); // BROKER_USERNAME / BROKER_PASSWORD, else typed by the tester
+            loginFlow.loginViaMenuWithOtherAccount(BrokerCustomerScreen::isShown);
         } catch (AssertionError e) {
             if (e.getMessage() != null && e.getMessage().startsWith("Đăng nhập thất bại")) {
-                throw e; // the app refused the credentials
+                loginFailure = e.getMessage();
+                throw e; // the app refused the login: never retry it in this run
             }
-            // the broker home may differ from the customer one (e.g. opens on the customer list): let the tester
-            // bring the app to the main screen; the survey will replace this wait with the real screen.
-            LOG.warn("Sau đăng nhập MG chưa thấy màn hình chính: {}", e.getMessage());
-            ManualInput.waitForUser("Đăng nhập Môi giới chưa về màn hình chính. Hoàn tất các bước còn lại trên điện "
-                    + "thoại (OTP, chọn khách hàng...) cho tới màn hình chính.", loginFlow::isLoggedInNow);
+            LOG.warn("Sau đăng nhập MG chưa thấy danh sách KH / màn hình chính: {}", e.getMessage());
+            ManualInput.waitForUser("Đăng nhập Môi giới chưa tới danh sách khách hàng. Hoàn tất các bước còn lại "
+                    + "trên điện thoại (OTP...).", () -> BrokerCustomerScreen.isShown() || loginFlow.isLoggedInNow());
         }
         brokerSession = true;
+    }
+
+    /** True right after the broker login: the customer list is on screen. */
+    public boolean onCustomerList() {
+        return BrokerCustomerScreen.isShown();
     }
 
     /** True when this run logged in as broker and the header shows the configured customer. */
@@ -74,16 +85,16 @@ public class BrokerFlow {
         if (isReady()) {
             return;
         }
-        if (!brokerSession || !loginFlow.isLoggedInNow()) {
+        if (!brokerSession || !(loginFlow.isLoggedInNow() || onCustomerList())) {
             loginAsBroker();
         }
         selectCustomer();
     }
 
     /**
-     * MG02: picks the customer {@code BROKER_CUSTOMER_ACCOUNT}. Tries the automatic path (open list -> search the
-     * account -> tap the row); when the provisional locators do not fit the real screen, the tester picks the
-     * customer on the phone. Either way the header must end up showing the account.
+     * MG02: picks the customer {@code BROKER_CUSTOMER_ACCOUNT}: on the customer list (right after login, or opened by
+     * Menu > customer card) search the custody code and tap its row. The main screen must then show the account in
+     * the header. The tester picks by hand only when the automatic path fails.
      */
     @Step("Chọn tài khoản khách hàng để giao dịch")
     public void selectCustomer() {
@@ -95,14 +106,13 @@ public class BrokerFlow {
             return;
         }
         try {
-            By opener = BrokerCustomerScreen.opener();
-            if (opener == null) {
-                header.tapAccount();
-            } else {
-                new BrokerCustomerScreen().tapOpener(opener);
+            BrokerCustomerScreen list = new BrokerCustomerScreen();
+            if (!BrokerCustomerScreen.isShown()) {
+                list.openFromMenu(BrokerCustomerScreen.custodyIn(safeHeader()));
             }
-            BrokerCustomerScreen list = new BrokerCustomerScreen().waitUntilLoaded();
-            list.search(account).pick(account);
+            list.waitUntilLoaded();
+            list.search(account);
+            list.pick(account);
         } catch (RuntimeException | AssertionError e) {
             LOG.warn("Chọn KH tự động chưa được ({}) - chuyển sang chọn tay", e.getMessage());
             Allure.addAttachment("Chọn KH tự động chưa được", String.valueOf(e.getMessage()));
@@ -117,9 +127,10 @@ public class BrokerFlow {
         LOG.info("Đã chọn KH: {}", safeHeader());
     }
 
+    /** Main screen (bottom bar) with the configured customer in the header - the customer list also shows it. */
     public boolean showsCustomer() {
         try {
-            return header.showsAccount(AppConfig.brokerCustomerAccount());
+            return loginFlow.isLoggedInNow() && header.showsAccount(AppConfig.brokerCustomerAccount());
         } catch (RuntimeException e) {
             return false;
         }

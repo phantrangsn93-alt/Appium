@@ -98,20 +98,26 @@ public class FundCertificateScreen extends FundScreen {
         int target = listedCount();
         java.util.Map<String, FundRow> all = new java.util.LinkedHashMap<>();
         fundRows().forEach(r -> all.putIfAbsent(r.code(), r));
-        int swipes = 0;
-        while (all.size() < target && swipes < 5) {
+        int idle = 0;
+        // UAT lists 33 funds (Android rows ~242 px): keep swiping until N rows were read or 2 swipes add nothing
+        for (int swipes = 0; all.size() < target && idle < 2 && swipes < 12; swipes++) {
             int before = all.size();
             GestureUtils.scrollBy(0.6);
-            swipes++;
+            WaitUtils.pause(Duration.ofMillis(500));
             fundRows().forEach(r -> all.putIfAbsent(r.code(), r));
-            if (all.size() == before) {
-                break; // end of the list
-            }
+            idle = all.size() == before ? idle + 1 : 0;
         }
-        for (int i = 0; i < swipes; i++) {
-            GestureUtils.scrollBy(-0.6);
-        }
+        scrollToTop();
         return List.copyOf(all.values());
+    }
+
+    /** Back to the top of the module home: until "Gợi ý cho bạn" (above the list) is on screen again. */
+    public FundCertificateScreen scrollToTop() {
+        for (int i = 0; i < 12 && nodeByFirstLine("Gợi ý cho bạn").isEmpty(); i++) {
+            GestureUtils.scrollBy(-0.6);
+            WaitUtils.pause(Duration.ofMillis(400));
+        }
+        return this;
     }
 
     public boolean showsEmptyList() {
@@ -121,7 +127,7 @@ public class FundCertificateScreen extends FundScreen {
     /** Types in "Tìm mã, tên quỹ..." (coordinate tap + key events) and waits for the list to refresh. */
     @Step("CCQ - tìm \"{text}\"")
     public FundCertificateScreen search(String text) {
-        UiNode field = waitNode(n -> n.className().endsWith("EditText") && n.y() < 400, LOAD, "ô Tìm mã, tên quỹ");
+        UiNode field = waitNode(n -> n.className().endsWith("EditText") && n.y() < pt(400), LOAD, "ô Tìm mã, tên quỹ");
         GestureUtils.tap(field);
         WaitUtils.condition(DeviceActions::isKeyboardShown, Duration.ofSeconds(3));
         String old = field.text() == null || field.text().startsWith("Tìm mã") ? "" : field.text();
@@ -141,7 +147,7 @@ public class FundCertificateScreen extends FundScreen {
     /** Toggles a filter chip ("Đang nắm giữ", "Quỹ cổ phiếu", "Quỹ trái phiếu", "Quỹ cân bằng"). */
     @Step("CCQ - chip {chip}")
     public FundCertificateScreen toggleChip(String chip) {
-        tapNode(waitNode(n -> firstLine(n).equals(chip) && lines(n).size() == 1 && n.y() < 450, LOAD, "chip " + chip));
+        tapNode(waitNode(n -> firstLine(n).equals(chip) && lines(n).size() == 1 && n.y() < pt(450), LOAD, "chip " + chip));
         WaitUtils.pause(Duration.ofSeconds(2));
         return this;
     }
@@ -158,11 +164,17 @@ public class FundCertificateScreen extends FundScreen {
      */
     @Step("CCQ - Gợi ý cho bạn")
     public List<List<String>> suggestions() {
+        // "Gợi ý cho bạn" sits ABOVE the fund list: after reading the list the page may not be back at the top
+        // (Android scroll distances differ from iOS - 18/12/2026)
+        for (int i = 0; i < 5 && nodeByFirstLine("Gợi ý cho bạn").isEmpty(); i++) {
+            GestureUtils.scrollBy(-0.6);
+            WaitUtils.pause(Duration.ofMillis(600));
+        }
         tapNode(waitFirstLine("Gợi ý cho bạn", LOAD));
-        waitNode(n -> firstLine(n).equals("Gợi ý cho bạn") && n.y() < 120, LOAD, "trang Gợi ý cho bạn");
+        waitNode(n -> firstLine(n).equals("Gợi ý cho bạn") && n.y() < pt(120), LOAD, "trang Gợi ý cho bạn");
         WaitUtils.pause(Duration.ofSeconds(2));
         List<UiNode> all = nodes();
-        String badge = all.stream().filter(n -> n.y() < 120 && n.x() > 250 && lines(n).size() == 1)
+        String badge = all.stream().filter(n -> n.y() < pt(120) && n.x() > pt(250) && lines(n).size() == 1)
                 .map(FundScreen::firstLine).findFirst().orElse("");
         List<List<String>> out = new java.util.ArrayList<>();
         out.add(List.of(badge));
@@ -187,10 +199,10 @@ public class FundCertificateScreen extends FundScreen {
         UiNode title = waitNode(n -> firstLine(n).equals(tab.label) && n.y() < DeviceActions.windowSize().getHeight() * 0.8,
                 LOAD, "tiêu đề " + tab.label);
         WaitUtils.pause(Duration.ofMillis(600));
-        List<String> items = nodes().stream().filter(n -> n.y() > title.y() + title.height() && n.height() >= 60
-                        && n.height() <= 80 && lines(n).size() == 1)
+        List<String> items = nodes().stream().filter(n -> n.y() > title.y() + title.height() && n.height() >= pt(60)
+                        && n.height() <= pt(80) && lines(n).size() == 1)
                 .sorted(Comparator.comparingInt(UiNode::y)).map(n -> firstLine(n)).toList();
-        GestureUtils.tap(DeviceActions.windowSize().getWidth() / 2, 200); // tap the dimmed area -> close
+        GestureUtils.tap(DeviceActions.windowSize().getWidth() / 2, pt(200)); // tap the dimmed area -> close
         WaitUtils.pause(Duration.ofMillis(800));
         return items;
     }
@@ -201,7 +213,7 @@ public class FundCertificateScreen extends FundScreen {
         openTab(Tab.UTILITIES);
         tapNode(waitFirstLine(item, LOAD));
         // the sheet item has the same label as the page title: wait for the TITLE (top of the page), then the content
-        waitNode(n -> firstLine(n).equals(item) && n.y() < 120, LOAD, "trang " + item);
+        waitNode(n -> firstLine(n).equals(item) && n.y() < pt(120), LOAD, "trang " + item);
         WaitUtils.condition(() -> nodes().stream().anyMatch(n -> firstLine(n).matches("\\d{2}/\\d{2}/\\d{4}")), LOAD);
         return new FundInfoScreen(item);
     }
@@ -224,7 +236,7 @@ public class FundCertificateScreen extends FundScreen {
 
     /** Text in "Tìm mã, tên quỹ..." ("" when it shows the placeholder). */
     public String searchText() {
-        return nodes().stream().filter(n -> n.className().endsWith("EditText") && n.y() < 400).findFirst()
+        return nodes().stream().filter(n -> n.className().endsWith("EditText") && n.y() < pt(400)).findFirst()
                 .map(n -> Locators.nfc(n.text() == null ? "" : n.text()).trim())
                 .filter(t -> !t.startsWith("Tìm mã")).orElse("");
     }

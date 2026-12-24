@@ -29,6 +29,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 @Feature("Bảng giá")
 public class PriceBoardTest extends LoggedInBaseTest {
 
+    /** Non-CCQ areas run on the cơ sở account (STOCK_*); the CCQ account is used by the CCQ tests only. */
+    @Override
+    protected String accountProfile() {
+        return vn.bsc.automation.core.config.AppConfig.PROFILE_STOCK;
+    }
+
     @Test(groups = {"smoke", "regression"})
     @Severity(SeverityLevel.CRITICAL)
     @Description("TC_PB_01 - Thẻ chỉ số VN INDEX / VN30 hiển thị đúng định dạng")

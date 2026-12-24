@@ -34,6 +34,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 @Feature("Thị trường – tính năng")
 public class MarketFeatureTest extends LoggedInBaseTest {
 
+    /** Non-CCQ areas run on the cơ sở account (STOCK_*); the CCQ account is used by the CCQ tests only. */
+    @Override
+    protected String accountProfile() {
+        return vn.bsc.automation.core.config.AppConfig.PROFILE_STOCK;
+    }
+
     private static final Duration LOAD = Duration.ofSeconds(10);
     private static final double MIN_IMAGE_RATIO = 0.003;
 

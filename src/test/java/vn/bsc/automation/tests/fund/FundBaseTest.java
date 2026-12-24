@@ -14,6 +14,11 @@ import vn.bsc.automation.screens.FundCertificateScreen;
  */
 public abstract class FundBaseTest extends LoggedInBaseTest {
 
+    @Override
+    protected String accountProfile() {
+        return vn.bsc.automation.core.config.AppConfig.PROFILE_FUND;
+    }
+
     protected final FundOrderFlow flow = new FundOrderFlow();
 
     /**

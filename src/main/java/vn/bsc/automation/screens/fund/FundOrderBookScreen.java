@@ -87,7 +87,7 @@ public class FundOrderBookScreen extends FundScreen {
 
     /** Details block of an expanded row: the container starting at the row's top that lists "Số hiệu lệnh". */
     private Optional<Map<String, String>> detailsAt(Row row) {
-        return nodes().stream().filter(n -> lines(n).contains("Số hiệu lệnh") && Math.abs(n.y() - row.node().y()) <= 4)
+        return nodes().stream().filter(n -> lines(n).contains("Số hiệu lệnh") && Math.abs(n.y() - row.node().y()) <= pt(4))
                 .findFirst().map(n -> {
                     List<String> l = lines(n);
                     Map<String, String> d = new LinkedHashMap<>();

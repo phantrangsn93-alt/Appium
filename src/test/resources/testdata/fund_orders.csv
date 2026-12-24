@@ -4,13 +4,13 @@
 #
 # side      : BUY (Mua) | SELL (Bán) | SWITCH (Chuyển đổi)              - trống = BUY
 # mode      : NORMAL (lệnh thường) | PERIODIC (Chương trình định kỳ, chỉ BUY) - trống = NORMAL
-# fund      : mã quỹ (BUY/SELL) hoặc mã bán chuyển đổi (SWITCH)
-# toFund    : SWITCH - mã mua chuyển đổi
+# fund      : mã quỹ (BUY/SELL) hoặc mã bán chuyển đổi (SWITCH); "$fund.code" = quỹ theo môi trường (config fund.code)
+# toFund    : SWITCH - mã mua chuyển đổi; "$fund.switch.code" = theo môi trường (cùng công ty quản lý quỹ với fund)
 # payment   : BUY - TKCK (Tài khoản chứng khoán) | MANUAL (Chuyển khoản thủ công); PERIODIC chỉ TKCK
 # amount    : BUY - số tiền VND, hoặc MIN = mức "Tối thiểu" của quỹ (DFVN-FIX 100,000; MAFF 1,000,000)
 # quantity  : SELL/SWITCH - số CCQ, MIN = SL tối thiểu, ALL = 100% khả dụng
 # cycle     : PERIODIC - Hàng tuần | 2 tuần 1 lần | Hàng tháng | Hàng quý
-# repeatOn  : PERIODIC - Hàng tuần / 2 tuần 1 lần: thứ giao dịch của quỹ (DFVN-FIX: Thứ 3 | Thứ 5)
+# repeatOn  : PERIODIC - Hàng tuần / 2 tuần 1 lần: thứ giao dịch của quỹ (DFVN-FIX: Thứ 3 | Thứ 5; trống = giữ mặc định)
 #                        Hàng tháng: Ngày N;  Hàng quý: Tháng thứ 1 | Tháng thứ 2 | Tháng thứ 3
 # repeatDay : PERIODIC Hàng quý - Ngày N
 # subAccount: BUY TKCK - tiểu khoản thanh toán (trống = mặc định của app)
@@ -18,11 +18,11 @@
 #             NONE = không nhập. Lệnh Bán không có ô này.
 # Lệnh thật chỉ khi chạy với cờ submit (xem tools/run-orders.sh); mỗi lệnh đặt thành công được huỷ ngay.
 id,enabled,side,mode,fund,toFund,payment,amount,quantity,cycle,repeatOn,repeatDay,subAccount,referral,description
-CCQ01_TKCK,true,BUY,NORMAL,DFVN-FIX,,TKCK,MIN,,,,,,,Mua CCQ lệnh thường - thanh toán bằng Tài khoản chứng khoán
-CCQ02_MANUAL,true,BUY,NORMAL,DFVN-FIX,,MANUAL,MIN,,,,,,,Mua CCQ lệnh thường - Chuyển khoản thủ công (thông tin chuyển tiền + QR)
-CCQ10_DK_TUAN,true,BUY,PERIODIC,DFVN-FIX,,TKCK,MIN,,Hàng tuần,Thứ 3,,,,Chương trình định kỳ hàng tuần (Thứ 3)
-CCQ11_DK_2TUAN,true,BUY,PERIODIC,DFVN-FIX,,TKCK,MIN,,2 tuần 1 lần,Thứ 5,,,,Chương trình định kỳ 2 tuần 1 lần (Thứ 5)
-CCQ12_DK_THANG,true,BUY,PERIODIC,DFVN-FIX,,TKCK,MIN,,Hàng tháng,Ngày 2,,,,Chương trình định kỳ hàng tháng (ngày 2)
-CCQ13_DK_QUY,true,BUY,PERIODIC,DFVN-FIX,,TKCK,MIN,,Hàng quý,Tháng thứ 1,Ngày 5,,,Chương trình định kỳ hàng quý (tháng thứ 1 - ngày 5)
-CCQ20_BAN,true,SELL,NORMAL,DFVN-FIX,,,,MIN,,,,,,Bán CCQ (cần đang nắm giữ mã - không có thì Bỏ qua)
-CCQ30_CHUYEN_DOI,true,SWITCH,NORMAL,DFVN-FIX,DFVN-CAF,,,MIN,,,,,,Chuyển đổi DFVN-FIX sang DFVN-CAF (cần đang nắm giữ mã)
+CCQ01_TKCK,true,BUY,NORMAL,$fund.code,,TKCK,MIN,,,,,,,Mua CCQ lệnh thường - thanh toán bằng Tài khoản chứng khoán
+CCQ02_MANUAL,true,BUY,NORMAL,$fund.code,,MANUAL,MIN,,,,,,,Mua CCQ lệnh thường - Chuyển khoản thủ công (thông tin chuyển tiền + QR)
+CCQ10_DK_TUAN,true,BUY,PERIODIC,$fund.code,,TKCK,MIN,,Hàng tuần,,,,,Chương trình định kỳ hàng tuần (thứ mặc định)
+CCQ11_DK_2TUAN,true,BUY,PERIODIC,$fund.code,,TKCK,MIN,,2 tuần 1 lần,,,,,Chương trình định kỳ 2 tuần 1 lần (thứ mặc định)
+CCQ12_DK_THANG,true,BUY,PERIODIC,$fund.code,,TKCK,MIN,,Hàng tháng,Ngày 2,,,,Chương trình định kỳ hàng tháng (ngày 2)
+CCQ13_DK_QUY,true,BUY,PERIODIC,$fund.code,,TKCK,MIN,,Hàng quý,Tháng thứ 1,Ngày 5,,,Chương trình định kỳ hàng quý (tháng thứ 1 - ngày 5)
+CCQ20_BAN,true,SELL,NORMAL,$fund.code,,,,MIN,,,,,,Bán CCQ (cần đang nắm giữ mã - không có thì Bỏ qua)
+CCQ30_CHUYEN_DOI,true,SWITCH,NORMAL,$fund.code,$fund.switch.code,,,MIN,,,,,,Chuyển đổi giữa 2 quỹ cùng công ty QLQ (cần đang nắm giữ mã)

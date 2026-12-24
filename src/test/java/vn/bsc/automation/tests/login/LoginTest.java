@@ -14,6 +14,7 @@ import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 import vn.bsc.automation.base.BaseTest;
 import vn.bsc.automation.core.config.AppConfig;
+import vn.bsc.automation.core.config.ConfigReader;
 import vn.bsc.automation.core.utils.AllureUtils;
 import vn.bsc.automation.data.TestDataReader;
 import vn.bsc.automation.screens.LoginScreen;
@@ -34,12 +35,18 @@ import vn.bsc.automation.flows.LoginFlow;
 @Feature("Đăng nhập / Đăng xuất")
 public class LoginTest extends BaseTest {
 
+    @Override
+    protected String accountProfile() {
+        return vn.bsc.automation.core.config.AppConfig.PROFILE_STOCK;
+    }
+
     private final LoginScreen loginScreen = new LoginScreen();
     private final AlertDialog dialog = new AlertDialog();
 
     /** Tests that need the real account from .env. */
     private static final Set<String> NEEDS_ACCOUNT = Set.of(
-            "loginWithValidAccount", "logoutCancelKeepsSession", "logoutConfirmReturnsToLogin");
+            "loginWithValidAccount", "logoutCancelKeepsSession", "logoutConfirmReturnsToLogin",
+            "backAfterLogoutStaysOnLogin");
 
     /**
      * Each test starts from the login screen with no dialog.
@@ -150,6 +157,23 @@ public class LoginTest extends BaseTest {
         assertThat(new BottomNavBar().isDisplayed()).as("Vẫn đăng nhập").isTrue();
     }
 
+    @Test(groups = {"regression", "login"}, priority = 6)
+    @Severity(SeverityLevel.CRITICAL)
+    @Description("""
+            TC_LOGIN_08 (Testcase mặc định APP No.18) - Sau đăng xuất
+            1. Đăng xuất (Menu > Đăng xuất > Có)
+            2. Bấm Back (Android) / vuốt quay lại (iOS)
+            Expected: không quay lại được màn hình cần đăng nhập (vẫn ở màn đăng nhập / chế độ khách)""")
+    public void backAfterLogoutStaysOnLogin() {
+        loginFlow.ensureLoggedIn();
+        loginFlow.logout();
+        vn.bsc.automation.core.driver.DeviceActions.back();
+        assertThat(loginFlow.detectState()).as("Back sau đăng xuất không được vào lại phiên đã đăng xuất")
+                .isNotEqualTo(LoginFlow.AppState.LOGGED_IN);
+        assertThat(new BottomNavBar().isDisplayed(Duration.ofSeconds(2)) && loginFlow.isLoggedInNow())
+                .as("Không hiển thị màn hình chính của tài khoản").isFalse();
+    }
+
     @Test(groups = {"regression", "login"}, priority = 5)
     @Severity(SeverityLevel.CRITICAL)
     @Description("TC_LOGIN_07 - Đăng xuất thành công, không còn phiên, màn đăng nhập nhớ tài khoản")
@@ -164,5 +188,45 @@ public class LoginTest extends BaseTest {
         assertThat(screen.isDisplayed()).as("Màn hình đăng nhập").isTrue();
         String remembered = screen.isRememberedMode() ? screen.getRememberedAccount() : screen.getUsernameValue();
         assertThat(remembered).as("Tài khoản được ghi nhớ").contains(AppConfig.username());
+    }
+
+    @Test(groups = {"regression", "login"}, priority = 2)
+    @Severity(SeverityLevel.NORMAL)
+    @Description("""
+            TC_LOGIN_09 (Testcase mặc định APP No.9) - Ẩn/hiện mật khẩu
+            1. Màn đăng nhập: nhập mật khẩu (ký tự thử, không bấm Đăng nhập)
+            Expected: mật khẩu bị che (•)
+            2. Bấm icon con mắt trên bàn phím
+            Expected: mật khẩu hiển thị rõ; bấm lại -> che lại""")
+    public void passwordVisibilityToggle() {
+        if (vn.bsc.automation.core.config.Platform.ios()) {
+            throw new SkipException("Icon ẩn/hiện mật khẩu trên bàn phím mới khảo sát trên Android");
+        }
+        String probe = "Abc12345";
+        loginScreen.enterPassword(probe);
+        java.util.function.Supplier<String> value = () -> vn.bsc.automation.core.utils.UiNode
+                .snapshot(vn.bsc.automation.core.driver.DriverManager.getDriver().getPageSource()).stream()
+                .filter(n -> n.className().endsWith("EditText") && n.text() != null
+                        && (n.text().contains(probe) || n.text().matches("[•●]{" + probe.length() + "}")))
+                .map(vn.bsc.automation.core.utils.UiNode::text).findFirst().orElse("");
+        org.assertj.core.api.SoftAssertions soft = new org.assertj.core.api.SoftAssertions();
+        soft.assertThat(value.get()).as("Mật khẩu bị che").matches("[•●]+");
+        // eye icon on the keyboard's top bar (not in the accessibility tree): position ratio of the window
+        String[] r = ConfigReader.get("login.password.eye.ratio", "0.954,0.55").split(",");
+        var size = vn.bsc.automation.core.driver.DeviceActions.windowSize();
+        int x = (int) (size.width * Double.parseDouble(r[0].trim()));
+        int y = (int) (size.height * Double.parseDouble(r[1].trim()));
+        org.openqa.selenium.By pw = vn.bsc.automation.core.utils.Locators.passwordField(); // NOT pinField: its union matches the username field first
+        vn.bsc.automation.core.driver.DeviceActions.tap(vn.bsc.automation.core.utils.WaitUtils.clickable(pw)); // keyboard up
+        vn.bsc.automation.core.utils.WaitUtils.condition(vn.bsc.automation.core.driver.DeviceActions::isKeyboardShown,
+                Duration.ofSeconds(3));
+        vn.bsc.automation.core.utils.GestureUtils.tap(x, y);
+        vn.bsc.automation.core.utils.WaitUtils.condition(() -> value.get().equals(probe), Duration.ofSeconds(3));
+        soft.assertThat(value.get()).as("Bấm icon con mắt: hiện mật khẩu").isEqualTo(probe);
+        vn.bsc.automation.core.utils.GestureUtils.tap(x, y);
+        vn.bsc.automation.core.utils.WaitUtils.condition(() -> value.get().matches("[•●]+"), Duration.ofSeconds(3));
+        soft.assertThat(value.get()).as("Bấm lại: che mật khẩu").matches("[•●]+");
+        loginScreen.hideKeyboard();
+        soft.assertAll();
     }
 }

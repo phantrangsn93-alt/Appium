@@ -23,6 +23,15 @@ public abstract class FundScreen extends BaseScreen {
 
     protected static final Duration LOAD = Duration.ofSeconds(20);
 
+    /**
+     * {@code iosPoints} (survey on iPhone 16 Pro: 402 points wide) in the device's unit: iOS points stay as they are,
+     * Android pixels scale with the screen width (1080 px -> x2.69). Every coordinate threshold of the CCQ screens
+     * goes through it (18/12/2026: the CCQ tests failed on Android because "y &lt; 120" meant points).
+     */
+    public static int pt(int iosPoints) {
+        return (int) Math.round(iosPoints * DeviceActions.windowSize().getWidth() / 402.0);
+    }
+
     protected List<UiNode> nodes() {
         return UiNode.snapshot(driver().getPageSource());
     }
@@ -32,7 +41,8 @@ public abstract class FundScreen extends BaseScreen {
      * "DFVN-FIX\n|\nMua\n100,000 \n₫\nNgày giao dịch: ...\nĐang xử lý" (16/12/2026 - the "|" made every row unreadable).
      */
     protected static List<String> lines(UiNode n) {
-        return Arrays.stream(Locators.nfc(n.label()).split("\n")).map(String::trim)
+        // zero-width spaces: dropdown values read "\u200bT\u200bấ\u200bt..." (17/12/2026)
+        return Arrays.stream(Locators.nfc(n.label()).replace("\u200b", "").split("\n")).map(String::trim)
                 .filter(s -> !s.isEmpty() && !s.matches("[|│¦]+")).toList();
     }
 
@@ -96,7 +106,7 @@ public abstract class FundScreen extends BaseScreen {
         }
         UiNode k = key.get();
         return all.stream()
-                .filter(n -> n != k && n.x() > k.x() + k.width() / 2 && Math.abs(n.y() - k.y()) <= 6 && n.height() < 80)
+                .filter(n -> n != k && n.x() > k.x() + k.width() / 2 && Math.abs(n.y() - k.y()) <= pt(6) && n.height() < pt(80))
                 .min(Comparator.comparingInt(UiNode::x))
                 .map(n -> String.join(" ", lines(n)).replace(" ₫", "").trim());
     }

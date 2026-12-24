@@ -69,7 +69,7 @@ public class OrderConfirmDialog extends BaseScreen {
             // no 4 s OTP poll + 2 s PIN-field wait
             log.info("Đã xác thực - bấm Xác nhận luôn: {}", context);
         } else if (pin != null) {
-            if (isVisible(pinField, Duration.ofSeconds(3))) {
+            if (isVisible(pinField, Duration.ofSeconds(3)) || revealPinField(context)) {
                 log.info("Nhập PIN tự động (từ .env) cho: {}", context); // never log the PIN itself
                 typePin(pin, context);
                 closeKeyboardWithoutBack();
@@ -95,6 +95,24 @@ public class OrderConfirmDialog extends BaseScreen {
             log.warn("Màn xác nhận vẫn mở 15s sau khi bấm Xác nhận ({}) - lệnh có thể CHƯA được gửi", context);
             AllureUtils.attachScreenshot("Màn xác nhận chưa đóng - " + context);
         }
+    }
+
+    /**
+     * Long sheets (OCO: LO + Stop Limit legs, 18/12/2026) put the PIN field below the fold - only its "Pin" label shows
+     * at the bottom edge. Drag the sheet content up (a drag from the middle of the sheet, never a tap) until the field
+     * is on screen. Returns true when it is.
+     */
+    private boolean revealPinField(String context) {
+        org.openqa.selenium.Dimension w = DeviceActions.windowSize();
+        for (int i = 0; i < 3 && isDisplayed(Duration.ofMillis(300)); i++) {
+            GestureUtils.swipe(new org.openqa.selenium.Point(w.width / 2, (int) (w.height * 0.62)),
+                    new org.openqa.selenium.Point(w.width / 2, (int) (w.height * 0.32)), Duration.ofMillis(600));
+            if (isVisible(pinField, Duration.ofSeconds(1))) {
+                log.info("Ô PIN hiện ra sau khi cuộn màn xác nhận ({})", context);
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

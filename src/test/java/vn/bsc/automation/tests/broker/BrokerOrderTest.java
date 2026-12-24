@@ -21,6 +21,7 @@ import vn.bsc.automation.tests.excel.ExcelOrderTest;
  *   <li>after the class: every order created by the run is cancelled (safety net), then the broker logs out so a
  *       later customer suite never reuses the broker session.</li>
  * </ul>
+ * Conditional orders: the broker has no permission - the expected result is the refusal (see {@link #deniedByRole}).
  * REAL ORDERS on the customer's account: only with {@code -Dbroker.order.submit.enabled=true} (off by default,
  * independent of the customer's order.submit.enabled).
  */
@@ -29,6 +30,11 @@ import vn.bsc.automation.tests.excel.ExcelOrderTest;
 @Test(singleThreaded = true)
 public class BrokerOrderTest extends ExcelOrderTest {
 
+    @Override
+    protected String accountProfile() {
+        return vn.bsc.automation.core.config.AppConfig.PROFILE_BROKER;
+    }
+
     private static final Logger LOG = LoggerFactory.getLogger(BrokerOrderTest.class);
 
     static {
@@ -36,6 +42,16 @@ public class BrokerOrderTest extends ExcelOrderTest {
     }
 
     private final BrokerFlow broker = new BrokerFlow();
+
+    /**
+     * BA 18/12/2026: Môi giới may only place normal cơ sở / margin orders (and use the lookup screens); every other
+     * transaction is refused with "Tài khoản không có quyền thực hiện giao dịch này". Conditional orders (Stop Limit,
+     * Trailing Stop, OCO, TP/SL, LO-GTC) therefore PASS when refused for lack of permission.
+     */
+    @Override
+    protected boolean deniedByRole(vn.bsc.automation.data.OrderCase c) {
+        return c.inConditionalBook() || c.isConditional();
+    }
 
     /** Replaces the customer login: broker login + customer selection. */
     @Override

@@ -45,6 +45,19 @@ public final class TradingSession {
         return d.getDayOfWeek() != DayOfWeek.SATURDAY && d.getDayOfWeek() != DayOfWeek.SUNDAY && !HOLIDAYS.contains(d);
     }
 
+    /**
+     * Forced phase ({@code trading.phase} = PRE_OPEN | ATO | CONTINUOUS | BREAK | ATC | PLO | CLOSED; empty/AUTO =
+     * from the clock). For test environments whose trading engine does not follow the real time - UAT 18/12/2026 runs
+     * on a simulated date and holds every order as "Chờ gửi" (out of session) during the real session.
+     */
+    public static java.util.Optional<Phase> forcedPhase() {
+        String v = vn.bsc.automation.core.config.ConfigReader.get("trading.phase", "");
+        if (v == null || v.isBlank() || "AUTO".equalsIgnoreCase(v.trim())) {
+            return java.util.Optional.empty();
+        }
+        return java.util.Optional.of(Phase.valueOf(v.trim().toUpperCase(java.util.Locale.ROOT)));
+    }
+
     /** True when {@code now} is inside ANY of the given sessions of the exchange. */
     public static boolean isOpen(String exchange, List<String> sessions, ZonedDateTime now) {
         if (sessions.contains("ANY")) {
@@ -65,8 +78,20 @@ public final class TradingSession {
         return false;
     }
 
+    /** {@link #isOpen} at the current time, or for the forced phase {@code trading.phase} when set. */
     public static boolean isOpenNow(String exchange, List<String> sessions) {
+        java.util.Optional<Phase> forced = forcedPhase();
+        if (forced.isPresent() && !sessions.contains("ANY")) {
+            String f = forced.get().name();
+            return sessions.stream().anyMatch(s -> s.equals(f)
+                    || "TRADING".equals(s) && List.of("ATO", "CONTINUOUS", "ATC").contains(f));
+        }
         return isOpen(exchange, sessions, ZonedDateTime.now(VN));
+    }
+
+    /** {@link #phase} at the current time, or the forced phase {@code trading.phase} when set. */
+    public static Phase phaseNow(String exchange) {
+        return forcedPhase().orElseGet(() -> phase(exchange, ZonedDateTime.now(VN)));
     }
 
     /** Phase of the trading day for an exchange (sessions.properties). */

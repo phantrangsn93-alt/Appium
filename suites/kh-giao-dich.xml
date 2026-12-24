@@ -1,0 +1,36 @@
+<!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd">
+<!--
+  LUỒNG 1 - KHÁCH HÀNG: GIAO DỊCH + TRA CỨU (sao kê, lịch sử, thông tin tài khoản) + CHỨNG CHỈ QUỸ
+  Tài khoản theo nhóm (.env): cơ sở STOCK_*, phái sinh DERIVATIVE_*, CCQ FUND_* (trống = BSC_*); tự đổi tài khoản khi sang nhóm khác
+  Chạy: tools/run-flow.sh kh-giao-dich            (chỉ xem: lệnh / giao dịch tiền bị Bỏ qua)
+        tools/run-flow.sh kh-giao-dich cờ submit   (GIAO DỊCH THẬT, lệnh do test tạo được huỷ ngay)
+  Thứ tự: đăng nhập -> lệnh cơ sở (đặt/sửa/huỷ, điều kiện) -> giao dịch tiền/CK trong Menu -> màn giao dịch cần điều kiện
+          -> Sổ lệnh/Danh mục/Tài sản -> Quản lý tài khoản/Tiện ích/Cài đặt -> Sao kê -> đối chiếu sau giao dịch -> CCQ
+-->
+<suite name="KH - Giao dịch" verbose="1">
+    <test name="KH - Đăng nhập, lệnh, giao dịch tiền, tra cứu" preserve-order="true">
+        <classes>
+            <class name="vn.bsc.automation.tests.login.LoginTest"/>
+            <class name="vn.bsc.automation.tests.excel.ExcelLoginTest"/>
+            <class name="vn.bsc.automation.tests.excel.ExcelOrderTest"/>
+            <class name="vn.bsc.automation.tests.menu.MenuTransactionTest"/>
+            <class name="vn.bsc.automation.tests.menu.MenuScreenCheckTest"/>
+            <class name="vn.bsc.automation.tests.order.TradingInfoTest"/>
+            <class name="vn.bsc.automation.tests.order.OrderFormCheckTest"/>
+            <class name="vn.bsc.automation.tests.menu.AccountInfoTest"/>
+            <class name="vn.bsc.automation.tests.menu.MenuCheckTest"/>
+            <class name="vn.bsc.automation.tests.menu.MenuOtherItemsTest"/>
+            <class name="vn.bsc.automation.tests.menu.StatementTest"/>
+            <class name="vn.bsc.automation.tests.menu.PostTransactionCheckTest"/>
+            <!-- phái sinh on its own account (DERIVATIVE_*); skipped when not configured -->
+            <class name="vn.bsc.automation.tests.excel.DerivativeOrderTest"/>
+        </classes>
+    </test>
+    <!-- separate <test>: the CCQ module is entered once and left once after all its classes -->
+    <test name="KH - Chứng chỉ quỹ" preserve-order="true">
+        <classes>
+            <class name="vn.bsc.automation.tests.fund.FundTabsTest"/>
+            <class name="vn.bsc.automation.tests.fund.FundOrderTest"/>
+        </classes>
+    </test>
+</suite>

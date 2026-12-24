@@ -32,6 +32,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 @Feature("Chi tiết mã")
 public class StockDetailTest extends LoggedInBaseTest {
 
+    /** Non-CCQ areas run on the cơ sở account (STOCK_*); the CCQ account is used by the CCQ tests only. */
+    @Override
+    protected String accountProfile() {
+        return vn.bsc.automation.core.config.AppConfig.PROFILE_STOCK;
+    }
+
     private static final Duration LOAD = Duration.ofSeconds(15);
     private static final double MIN_CHART_RATIO = 0.003;
     private static final int BELOW_FOLD_SCREENS = 3;

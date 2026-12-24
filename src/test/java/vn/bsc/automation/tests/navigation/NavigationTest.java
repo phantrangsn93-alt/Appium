@@ -22,6 +22,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 @Feature("Điều hướng sau đăng nhập")
 public class NavigationTest extends LoggedInBaseTest {
 
+    /** Non-CCQ areas run on the cơ sở account (STOCK_*); the CCQ account is used by the CCQ tests only. */
+    @Override
+    protected String accountProfile() {
+        return vn.bsc.automation.core.config.AppConfig.PROFILE_STOCK;
+    }
+
     @Test(groups = {"smoke", "regression"})
     @Severity(SeverityLevel.CRITICAL)
     @Description("TC_NAV_01 - Bottom navigation mở đúng 5 màn hình chính")
@@ -78,7 +84,7 @@ public class NavigationTest extends LoggedInBaseTest {
 
     @Test(groups = {"smoke", "regression"})
     @Severity(SeverityLevel.NORMAL)
-    @Description("TC_NAV_06 - Menu hiển thị thông tin tài khoản, đủ 9 nhóm chức năng và đóng được")
+    @Description("TC_NAV_06 - Menu hiển thị thông tin tài khoản, đủ 11 nhóm chức năng (kể cả Chứng chỉ quỹ, BSC Mtrader) và đóng được")
     public void menuShowsProfileAndAllItems() {
         MenuScreen menu = new AppHeader().openMenu();
         SoftAssertions soft = new SoftAssertions();

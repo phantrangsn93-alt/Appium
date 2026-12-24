@@ -105,7 +105,7 @@ LOG="${OUT}.log"
 echo "▶ mvn test -Dsuite=$SUITE (${PLATFORM}, env=$ENVN) -> $LOG"
 set +e
 mvn test -Dsuite="$SUITE" -Dplatform.name="$PLATFORM" -Denv="$ENVN" -Dretry.max.count=0 \
-  -Dresults.dir="$OUT" "${IOS[@]}" "${PROPS[@]}" > "$LOG" 2>&1
+  -Dresults.dir="$OUT" ${IOS[@]+"${IOS[@]}"} "${PROPS[@]}" > "$LOG" 2>&1
 CODE=$?
 set -e
 grep -E "✔ PASS|✘ FAIL|↷ SKIP" "$LOG" | sed -E 's/^.*TestListener - //' || true

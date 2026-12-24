@@ -13,7 +13,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 public class BrokerProfileTest {
 
     private static final String[] KEYS = {"bsc.username", "bsc.password", "broker.username", "broker.password",
-        "broker.order.pin", "bsc.order.pin", "subaccount.coso", "broker.subaccount.coso", "credentials.disabled"};
+        "broker.order.pin", "bsc.order.pin", "subaccount.coso", "broker.subaccount.coso", "credentials.disabled",
+        "qaarea.username", "qaarea.password", "qaarea.order.pin", "qaempty.username", "qaempty.password"};
 
     @AfterMethod(alwaysRun = true)
     public void reset() {
@@ -54,6 +55,10 @@ public class BrokerProfileTest {
 
     @Test(groups = "unit")
     public void brokerNeverFallsBackToCustomerAccount() {
+        if (ConfigReader.get("broker.username") != null) {
+            // the real .env holds BROKER_USERNAME (it cannot be blanked by a system property): rule not observable
+            throw new org.testng.SkipException("BROKER_USERNAME có trong .env - bỏ qua kiểm tra 'không có tài khoản MG'");
+        }
         System.setProperty("credentials.disabled", "false");
         System.setProperty("bsc.username", "002C000001");
         System.setProperty("bsc.password", "kh");
@@ -72,5 +77,33 @@ public class BrokerProfileTest {
             assertThat(AppConfig.orderSubmitEnabled()).isFalse();
         }
         assertThat(AppConfig.retryMaxCount()).isZero();
+    }
+
+    @Test(groups = "unit")
+    public void areaAccountsUseTheirOwnCredentialsElseTheDefault() {
+        // profile names absent from the real .env (the rule is the same for fund / stock / derivative)
+        System.setProperty("credentials.disabled", "false");
+        System.setProperty("bsc.username", "002C111772");
+        System.setProperty("bsc.password", "default-pw");
+        System.setProperty("bsc.order.pin", "111111");
+        System.setProperty("qaarea.username", "002C222222");
+        System.setProperty("qaarea.password", "area-pw");
+        System.setProperty("qaarea.order.pin", "222222");
+
+        ConfigReader.setProfile("qaarea");
+        assertThat(AppConfig.username()).isEqualTo("002C222222");
+        assertThat(AppConfig.password()).isEqualTo("area-pw");
+        assertThat(AppConfig.orderPin()).isEqualTo("222222");
+
+        ConfigReader.setProfile("qaempty"); // no QAEMPTY_USERNAME -> the default account, all 3 values
+        assertThat(AppConfig.username()).isEqualTo("002C111772");
+        assertThat(AppConfig.password()).isEqualTo("default-pw");
+        assertThat(AppConfig.orderPin()).isEqualTo("111111");
+
+        System.setProperty("qaempty.username", "002C333333");
+        System.setProperty("qaempty.password", "other-pw");
+        assertThat(AppConfig.username()).isEqualTo("002C333333");
+        assertThat(AppConfig.password()).isEqualTo("other-pw");
+        assertThat(AppConfig.orderPin()).as("no QAEMPTY_ORDER_PIN: never another account's PIN").isNull();
     }
 }

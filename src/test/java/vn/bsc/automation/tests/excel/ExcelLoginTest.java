@@ -23,6 +23,11 @@ import java.time.Duration;
 @Feature("Đăng nhập/Đăng xuất/Đổi mật khẩu")
 public class ExcelLoginTest extends BaseTest {
 
+    @Override
+    protected String accountProfile() {
+        return vn.bsc.automation.core.config.AppConfig.PROFILE_STOCK;
+    }
+
     @Test(groups = {"excel", "manual-input"})
     @Severity(SeverityLevel.BLOCKER)
     @Description("""

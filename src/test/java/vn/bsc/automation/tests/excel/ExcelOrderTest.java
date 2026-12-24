@@ -65,6 +65,11 @@ import vn.bsc.automation.core.config.ConfigReader;
 @Test(singleThreaded = true)
 public class ExcelOrderTest extends LoggedInBaseTest {
 
+    @Override
+    protected String accountProfile() {
+        return vn.bsc.automation.core.config.AppConfig.PROFILE_STOCK;
+    }
+
     private static final Logger LOG = LoggerFactory.getLogger(ExcelOrderTest.class);
     private final OrderFlow orderFlow = new OrderFlow();
 
@@ -83,6 +88,7 @@ public class ExcelOrderTest extends LoggedInBaseTest {
         return OrderCase.load(ConfigReader.get("orders.file", "testdata/orders.csv")).stream()
                 .filter(OrderCase::enabled).filter(c -> include.matcher(c.id()).matches())
                 .filter(c -> !c.inConditionalBook()) // LO-GTC goes with the conditional orders (tab Điều kiện)
+                .filter(this::accepts)
                 .map(c -> new Object[]{c}).toArray(Object[][]::new);
     }
 
@@ -94,6 +100,7 @@ public class ExcelOrderTest extends LoggedInBaseTest {
         return OrderCase.load(ConfigReader.get("orders.file", "testdata/orders.csv")).stream()
                 .filter(OrderCase::enabled).filter(c -> include.matcher(c.id()).matches())
                 .filter(OrderCase::inConditionalBook) // Stop Limit / Trailing Stop / OCO / TP/SL / LO-GTC
+                .filter(this::accepts)
                 .map(c -> new Object[]{c}).toArray(Object[][]::new);
     }
 
@@ -104,9 +111,37 @@ public class ExcelOrderTest extends LoggedInBaseTest {
                 ConfigReader.get("actions.include", ".*"));
         return OrderActionCase.load(ConfigReader.get("order.actions.file", "testdata/order_actions.csv")).stream()
                 .filter(OrderActionCase::enabled).filter(a -> include.matcher(a.id()).matches())
+                .filter(this::acceptsAction)
                 // all MODIFY cases first (they need live orders), then CANCEL, CANCEL_ALL last; stable within a group
                 .sorted(Comparator.comparingInt(a -> a.action().ordinal()))
                 .map(a -> new Object[]{a}).toArray(Object[][]::new);
+    }
+
+    /** Derivative orders use their own account when DERIVATIVE_USERNAME is set (DerivativeOrderTest). */
+    protected static boolean separateDerivativeAccount() {
+        return ConfigReader.getOwn("derivative.username") != null;
+    }
+
+    /**
+     * True when the account's role may NOT place this order: the expected result is the app's refusal
+     * "Tài khoản không có quyền thực hiện giao dịch này" (e.g. Môi giới: only normal cơ sở / margin orders).
+     */
+    protected boolean deniedByRole(OrderCase c) {
+        return false;
+    }
+
+    /** Rows of this class: all, or all but the derivative ones when they have their own account. */
+    protected boolean accepts(OrderCase c) {
+        return !(separateDerivativeAccount() && "DERIVATIVE".equals(c.exchange()));
+    }
+
+    /** An action belongs to the class of its target order (an action with no target, e.g. CANCEL_ALL, to every class). */
+    protected boolean acceptsAction(OrderActionCase a) {
+        if (a.targetId() == null || a.targetId().isBlank()) {
+            return true;
+        }
+        return OrderCase.load(ConfigReader.get("orders.file", "testdata/orders.csv")).stream()
+                .filter(c -> c.id().equals(a.targetId())).findFirst().map(this::accepts).orElse(true);
     }
 
     // ------------------------------------------------------------------ Excel No.2-5 (+ HNX/UPCOM/lô lẻ/phái sinh)
@@ -124,8 +159,18 @@ public class ExcelOrderTest extends LoggedInBaseTest {
     @Description("Đặt lệnh điều kiện (Stop Limit / Trailing Stop / OCO / LO-GTC) và TP/SL: thông báo thành công, Sổ lệnh tab Điều kiện "
             + "có lệnh trạng thái \"Chờ kích hoạt\"")
     public void placeConditionalOrder(OrderCase c) {
+        if (conditionalDenied != null && !deniedByRole(c)) {
+            throw new org.testng.SkipException("Tài khoản không có quyền đặt lệnh điều kiện (đã thử ở case trước): "
+                    + conditionalDenied);
+        }
         runOrder(c);
     }
+
+    /** "Tài khoản không có quyền thực hiện giao dịch này" (18/12/2026 MG on UAT: conditional orders not granted). */
+    private static final java.util.regex.Pattern NO_PERMISSION =
+            java.util.regex.Pattern.compile("(?i)không có quyền thực hiện");
+    /** Refusal message once a conditional order was refused for lack of permission: the other ones are skipped. */
+    private static volatile String conditionalDenied;
 
     /** Available quantity in Danh mục before a sell order (null when not checked / not a sell). */
     private Long sellAvailableBefore;
@@ -247,13 +292,31 @@ public class ExcelOrderTest extends LoggedInBaseTest {
             OrderRegistry.register(placed);
         }
         LOG.info("[{}] inSession={} success={} message='{}'", c.id(), inSession, out.success(), out.message());
+        if (deniedByRole(c)) {
+            // the account's role may not place this order type: the app must refuse it ("không có quyền")
+            Allure.parameter("Kỳ vọng", "Từ chối - không có quyền (phân quyền tài khoản)");
+            assertThat(out.success()).as("[%s] Tài khoản không có quyền đặt lệnh %s nhưng đặt được: %s - lệnh sẽ được huỷ",
+                    c.id(), c.orderType(), out.message()).isFalse();
+            assertThat(NO_PERMISSION.matcher(out.message()).find())
+                    .as("[%s] Thông báo \"Tài khoản không có quyền thực hiện giao dịch này\". Hệ thống trả: '%s'",
+                            c.id(), out.message()).isTrue();
+            Allure.addAttachment("Kết luận", "Đúng phân quyền: " + out.message());
+            return;
+        }
+        if (!out.success() && NO_PERMISSION.matcher(out.message()).find()) {
+            if (c.inConditionalBook()) {
+                conditionalDenied = out.message();
+            }
+            throw new AssertionError("[" + c.id() + "] Tài khoản không được phép đặt lệnh " + c.orderType()
+                    + " (phân quyền). Hệ thống trả: " + out.message());
+        }
 
         // System errors are always FAIL (never counted as the expected out-of-session rejection)
         assertThat(OrderResultReader.isSystemError(out.message()))
                 .as("[%s] Lỗi hệ thống khi đặt lệnh: %s", c.id(), out.message()).isFalse();
 
         // market order types follow the session rules (ATO / ATC / MTL / MOK / MAK / PLO)
-        TradingSession.Phase phase = TradingSession.phase(c.exchange(), ZonedDateTime.now(TradingSession.VN));
+        TradingSession.Phase phase = TradingSession.phaseNow(c.exchange());
         Optional<MarketOrderSessionRules.Expected> rule = MarketOrderSessionRules.expected(c.orderType(), phase);
         if (rule.isPresent()) {
             Allure.parameter("Phiên hiện tại", phase);
@@ -528,7 +591,20 @@ public class ExcelOrderTest extends LoggedInBaseTest {
         for (PlacedOrder o : left) {
             try {
                 OrderBookScreen book = navigator.openTrading().openOrderBook();
+                OrderFormScreen header = new OrderFormScreen(); // the book lists the header's sub-account only
+                if (o.subAccount() != null
+                        && !Locators.nfc(header.getSubAccount()).startsWith(Locators.nfc(o.subAccount()) + " - ")) {
+                    header.selectSubAccount(o.subAccount());
+                    WaitUtils.pause(Duration.ofSeconds(2));
+                    book = new OrderBookScreen().waitUntilLoaded();
+                }
                 int live = book.activeCount(o);
+                if (live == 0) {
+                    // nothing live any more (cancelled by an earlier step, e.g. "Huỷ tất cả", or matched)
+                    LOG.info("Lệnh {} không còn chờ trong Sổ lệnh ({}) - không cần huỷ", o.source().id(), o.subAccount());
+                    OrderRegistry.markClosed(o.source().id());
+                    continue;
+                }
                 book.cancel(o);
                 orderFlow.readResult(o.price());
                 if (!confirmCancelled(o, live)) {

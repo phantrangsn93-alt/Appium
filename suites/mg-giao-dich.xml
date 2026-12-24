@@ -1,0 +1,15 @@
+<!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd">
+<!--
+  LUỒNG 3 - MÔI GIỚI: GIAO DỊCH CHO KHÁCH HÀNG
+  Chạy: tools/run-flow.sh mg-giao-dich            (MG00-MG02 chỉ đăng nhập / chọn KH, lệnh bị Bỏ qua)
+        tools/run-flow.sh mg-giao-dich cờ submit   (lệnh THẬT trên tài khoản KH đã chọn, huỷ ngay)
+  .env: BROKER_USERNAME, BROKER_PASSWORD, BROKER_ORDER_PIN, BROKER_CUSTOMER_ACCOUNT (+ BROKER_SUBACCOUNT_*)
+-->
+<suite name="MG - Giao dịch" verbose="1">
+    <test name="MG - Đăng nhập, chọn KH, đặt/sửa/huỷ lệnh" preserve-order="true">
+        <classes>
+            <class name="vn.bsc.automation.tests.broker.BrokerLoginTest"/>
+            <class name="vn.bsc.automation.tests.broker.BrokerOrderTest"/>
+        </classes>
+    </test>
+</suite>

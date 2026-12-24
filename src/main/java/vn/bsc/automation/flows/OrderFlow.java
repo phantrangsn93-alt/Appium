@@ -306,11 +306,34 @@ public class OrderFlow {
             return new Outcome(false, MarketOrderSessionRules.CONFIRM_LOCKED, f.price(), before);
         }
         Outcome result = readResult(f.price()).withBalance(before);
+        if (!result.success()) {
+            closeConfirmAfterRefusal(confirm, c.id());
+        }
         if (preError != null && !result.success()) {
             return new Outcome(false, "Trước khi nhập PIN: " + preError + " | Sau khi xác nhận: " + result.message(),
                     f.price(), before);
         }
         return result;
+    }
+
+    /**
+     * After a refused order the app closes its error popup but may leave the "Xác nhận đặt lệnh" sheet open
+     * (18/12/2026 MG: "Tài khoản không có quyền thực hiện giao dịch này" -> sheet still open, its "Xác nhận" button
+     * where the next test taps). Close it with its own control and make sure it is gone - never tap blindly over it.
+     */
+    private void closeConfirmAfterRefusal(OrderConfirmDialog confirm, String id) {
+        if (!confirm.isDisplayed(Duration.ofSeconds(1))) {
+            return;
+        }
+        LoggerFactory.getLogger(OrderFlow.class).info("[{}] Lệnh bị từ chối, màn Xác nhận vẫn mở - đóng lại", id);
+        confirm.dismiss();
+        if (confirm.isDisplayed(Duration.ofSeconds(2))) {
+            confirm.dismiss();
+        }
+        if (confirm.isDisplayed(Duration.ofSeconds(1))) {
+            throw new IllegalStateException("[" + id + "] Không đóng được màn Xác nhận đặt lệnh sau khi lệnh bị từ chối"
+                    + " - dừng để không bấm nhầm vào nút Xác nhận");
+        }
     }
 
     /** LO / ODDLOT price: REF / CEIL / FLOOR / number, with optional +/- delta (empty = REF). */

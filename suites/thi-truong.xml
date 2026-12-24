@@ -1,0 +1,19 @@
+<!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd">
+<!--
+  LUỒNG 2 - THỊ TRƯỜNG (1 luồng, tài khoản KH, CHỈ XEM - không giao dịch)
+  Chạy: tools/run-flow.sh thi-truong
+  Điều hướng, Thị trường (Tổng quan/Cổ phiếu/Phái sinh/Chứng quyền/ETFs, bản đồ nhiệt, tin tức), Bảng giá, Tìm kiếm, Chi tiết mã
+-->
+<suite name="Thị trường" verbose="1">
+    <test name="Thị trường - Bảng giá - Tìm kiếm" preserve-order="true">
+        <classes>
+            <class name="vn.bsc.automation.tests.navigation.NavigationTest"/>
+            <class name="vn.bsc.automation.tests.market.MarketDataTest"/>
+            <class name="vn.bsc.automation.tests.market.MarketFeatureTest"/>
+            <class name="vn.bsc.automation.tests.market.MarketCheckTest"/>
+            <class name="vn.bsc.automation.tests.priceboard.PriceBoardTest"/>
+            <class name="vn.bsc.automation.tests.search.SearchTest"/>
+            <class name="vn.bsc.automation.tests.search.StockDetailTest"/>
+        </classes>
+    </test>
+</suite>

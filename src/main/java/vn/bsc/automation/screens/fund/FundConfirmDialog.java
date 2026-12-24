@@ -56,13 +56,13 @@ public class FundConfirmDialog extends FundScreen {
             ManualInput.waitForUser("Nhập Smart OTP trên điện thoại cho lệnh CCQ (đến khi hiện \"Đã xác thực\")",
                     this::verified);
         }
-        tapNode(waitNode(n -> firstLine(n).startsWith("Xác nhận") && n.y() > 500, LOAD, "nút Xác nhận"));
+        tapNode(waitNode(n -> firstLine(n).startsWith("Xác nhận") && n.y() > pt(500), LOAD, "nút Xác nhận"));
         return new FundOrderResult().waitForOutcome();
     }
 
     /** Closes the sheet WITHOUT sending (tap the dimmed area above it). */
     public void dismiss() {
-        nodeStartingWith("XÁC NHẬN").ifPresent(t -> vn.bsc.automation.core.utils.GestureUtils.tap(t.centerX(), 150));
+        nodeStartingWith("XÁC NHẬN").ifPresent(t -> vn.bsc.automation.core.utils.GestureUtils.tap(t.centerX(), pt(150)));
         WaitUtils.condition(() -> !isDisplayed(Duration.ofMillis(300)), Duration.ofSeconds(5));
     }
 }

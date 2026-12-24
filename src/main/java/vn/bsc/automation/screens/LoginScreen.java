@@ -80,6 +80,13 @@ public class LoginScreen extends BaseScreen {
     @Step("Nhập mật khẩu")
     public LoginScreen enterPassword(String password) {
         type(passwordInput, password);
+        // the field shows one bullet per character: anything but exactly password.length() means leftover characters
+        // were not cleared (a wrong password costs one attempt towards locking the account) - stop before Đăng nhập
+        String shown = getText(passwordInput);
+        if (shown != null && !shown.isEmpty() && shown.matches("[•●]+") && shown.length() != password.length()) {
+            throw new IllegalStateException("Ô mật khẩu có " + shown.length() + " ký tự, cần " + password.length()
+                    + " - không bấm Đăng nhập (tránh sai mật khẩu)");
+        }
         return this;
     }
 

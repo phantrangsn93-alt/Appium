@@ -48,6 +48,36 @@ adb devices            # thiết bị phải ở trạng thái "device"
 | `video.on.failure` | `true` | Quay màn hình, đính kèm video khi fail |
 | `order.submit.enabled` | `false` | **Giữ false** – khoá an toàn chống đặt lệnh thật |
 
+## Tài khoản theo nhóm chức năng (.env)
+
+| Nhóm | Khoá .env | Lớp test |
+|---|---|---|
+| Mặc định | `BSC_USERNAME`, `BSC_PASSWORD`, `BSC_ORDER_PIN` | Dự phòng cho nhóm nào để trống USERNAME |
+| Cơ sở | `STOCK_USERNAME`, `STOCK_PASSWORD`, `STOCK_ORDER_PIN` (+ `STOCK_SUBACCOUNT_*`) | MỌI lớp không thuộc CCQ: Thị trường, Bảng giá, Tìm kiếm, Chi tiết mã, Điều hướng, Đăng nhập, lệnh cơ sở, giao dịch tiền/CK Menu, Sổ lệnh/Danh mục/Tài sản, Quản lý TK, Sao kê, đối chiếu |
+| Phái sinh | `DERIVATIVE_USERNAME`, `DERIVATIVE_PASSWORD`, `DERIVATIVE_ORDER_PIN` (+ `DERIVATIVE_SUBACCOUNT_PHAISINH`) | `DerivativeOrderTest` (dòng PS_* của orders.csv / order_actions.csv) |
+| Chứng chỉ quỹ | `FUND_USERNAME`, `FUND_PASSWORD`, `FUND_ORDER_PIN` | `FundTabsTest`, `FundOrderTest` |
+| Môi giới | `BROKER_*` | `BrokerLoginTest`, `BrokerOrderTest` |
+
+- USERNAME của nhóm để trống → nhóm đó dùng tài khoản mặc định `BSC_*` (cả 3 giá trị cùng một tài khoản). Môi giới không bao giờ dùng `BSC_*`.
+- Khi sang lớp test của nhóm khác, framework kiểm tra header: tài khoản khác thì tự đăng xuất và đăng nhập đúng tài khoản.
+- Có `DERIVATIVE_USERNAME`: lệnh phái sinh chạy riêng ở `DerivativeOrderTest`; không có: chạy chung trong `ExcelOrderTest` như trước.
+- Production (`credentials.disabled=true`): mọi tài khoản/PIN vẫn do người kiểm thử nhập tay.
+- Tài khoản CCQ chỉ dùng cho `FundTabsTest` / `FundOrderTest`.
+- Chống khoá tài khoản: app báo sai mật khẩu -> không thử lại tài khoản đó trong cả lần chạy; ô mật khẩu có số ký tự khác mật khẩu cần nhập -> dừng trước khi bấm Đăng nhập.
+
+## Chạy theo luồng chức năng (`tools/run-flow.sh`)
+
+| Luồng | Suite | Nội dung | Lệnh |
+|---|---|---|---|
+| **KH - Giao dịch** | `suites/kh-giao-dich.xml` | Đăng nhập; lệnh cơ sở (đặt/sửa/huỷ, điều kiện, TP/SL); giao dịch tiền / CK trong Menu; màn cần điều kiện (cho vay, quyền mua, IPO, voucher, xác nhận lệnh); Sổ lệnh / Danh mục / Tài sản; Quản lý TK, Tiện ích, Cài đặt (chỉ xem); Sao kê tiền / CK; đối chiếu sau giao dịch; Chứng chỉ quỹ | `tools/run-flow.sh kh-giao-dich` (chỉ xem)<br>`tools/run-flow.sh kh-giao-dich --submit` (giao dịch thật) |
+| **Thị trường** (1 luồng, KH) | `suites/thi-truong.xml` | Điều hướng, Thị trường (5 tab, bản đồ nhiệt, tin tức), Bảng giá, Tìm kiếm, Chi tiết mã - chỉ xem | `tools/run-flow.sh thi-truong` |
+| **MG - Giao dịch** | `suites/mg-giao-dich.xml` | Đăng nhập MG (sai / đúng), chọn KH, đặt/sửa/huỷ lệnh cho KH | `tools/run-flow.sh mg-giao-dich` (chỉ đăng nhập)<br>`tools/run-flow.sh mg-giao-dich --submit` |
+| Cả 3 | | thi-truong → kh-giao-dich → mg-giao-dich | `tools/run-flow.sh tat-ca [--submit]` |
+
+Tuỳ chọn: `--android`, `--env uat`, `--periodic` (đăng ký CCQ định kỳ thật), thêm `-D...` để lọc (vd. `-Dorders.include='EX02_LO'`).
+`--submit` hỏi gõ `YES`; không có nó thì mọi cờ giao dịch thật được đặt `false` (kể cả trên prod). Luồng giao dịch không retry.
+Độ phủ so với "Testcase mặc định APP.xlsx": `python3 tools/testcases/coverage_default_app.py` → `docs/testcases/Testcase mặc định APP - Độ phủ auto.xlsx`.
+
 ## 3. Chạy test
 
 ```bash

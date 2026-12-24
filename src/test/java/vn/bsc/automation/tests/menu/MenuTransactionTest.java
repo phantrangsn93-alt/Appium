@@ -48,6 +48,11 @@ import vn.bsc.automation.screens.components.BottomNavBar;
 @Test(singleThreaded = true)
 public class MenuTransactionTest extends LoggedInBaseTest {
 
+    @Override
+    protected String accountProfile() {
+        return vn.bsc.automation.core.config.AppConfig.PROFILE_STOCK;
+    }
+
     private final OrderFlow resultReader = new OrderFlow();
 
     @Override

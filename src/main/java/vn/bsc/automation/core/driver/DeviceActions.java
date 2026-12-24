@@ -116,6 +116,11 @@ public final class DeviceActions {
         ((InteractsWithApps) driver()).activateApp(AppConfig.appId());
     }
 
+    /** Sends the app to the background for {@code d} (home screen), then the OS brings it back. */
+    public static void runAppInBackground(Duration d) {
+        ((io.appium.java_client.InteractsWithApps) driver()).runAppInBackground(d);
+    }
+
     public static boolean isKeyboardShown() {
         try {
             return ((HasOnScreenKeyboard) driver()).isKeyboardShown();

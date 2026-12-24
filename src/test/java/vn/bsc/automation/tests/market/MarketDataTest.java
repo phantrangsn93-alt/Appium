@@ -27,6 +27,12 @@ import java.util.Map;
 @Feature("Thị trường")
 public class MarketDataTest extends LoggedInBaseTest {
 
+    /** Non-CCQ areas run on the cơ sở account (STOCK_*); the CCQ account is used by the CCQ tests only. */
+    @Override
+    protected String accountProfile() {
+        return vn.bsc.automation.core.config.AppConfig.PROFILE_STOCK;
+    }
+
     /** Minimum share of coloured pixels for a chart to count as "has data" (blank plot ~0%, bars > 1%). */
     private static final double MIN_CHART_RATIO = 0.003;
 

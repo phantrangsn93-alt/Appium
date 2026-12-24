@@ -62,7 +62,7 @@ public class FundOrderScreen extends FundScreen {
 
     /** Selected tab: the form container's first line ("Mua\nMã người giới thiệu\nĐặt lệnh", "Bán\nĐặt lệnh"...). */
     public Side side() {
-        return nodes().stream().filter(n -> lines(n).contains(SUBMIT) && n.width() > 380).map(FundScreen::firstLine)
+        return nodes().stream().filter(n -> lines(n).contains(SUBMIT) && n.width() > pt(380)).map(FundScreen::firstLine)
                 .flatMap(f -> java.util.Arrays.stream(Side.values()).filter(s -> s.label.equals(f)))
                 .findFirst().orElse(Side.BUY);
     }
@@ -72,7 +72,7 @@ public class FundOrderScreen extends FundScreen {
         // a keyboard / picker overlay left by the previous case swallows the first tap (16/12/2026): hide it, tap again
         for (int attempt = 0; attempt < 2 && side() != side; attempt++) {
             DeviceActions.hideKeyboard();
-            tapNode(waitNode(n -> firstLine(n).equals(side.label) && lines(n).size() == 1 && n.y() < 180, LOAD,
+            tapNode(waitNode(n -> firstLine(n).equals(side.label) && lines(n).size() == 1 && n.y() < pt(180), LOAD,
                     "tab " + side.label));
             WaitUtils.condition(() -> side() == side, Duration.ofSeconds(5));
         }
@@ -87,7 +87,7 @@ public class FundOrderScreen extends FundScreen {
 
     /** Fund code of the card ("DFVN-FIX\nQuỹ trái phiếu\n12,489.97 ₫\n..."), empty when none selected yet. */
     public String fundCode() {
-        return node(n -> lines(n).size() >= 3 && lines(n).stream().anyMatch(l -> l.startsWith("Quỹ ")) && n.y() < 260)
+        return node(n -> lines(n).size() >= 3 && lines(n).stream().anyMatch(l -> l.startsWith("Quỹ ")) && n.y() < pt(260))
                 .map(FundScreen::firstLine).orElse("");
     }
 
@@ -130,15 +130,25 @@ public class FundOrderScreen extends FundScreen {
 
     // ------------------------------------------------------------------ periodic program
 
+    /** iOS: switch value "1"; Android: android.widget.Switch checked="true" (not in the UiNode snapshot). */
     public boolean isPeriodic() {
+        if (vn.bsc.automation.core.config.Platform.android()) {
+            List<org.openqa.selenium.WebElement> sw = driver().findElements(By.className("android.widget.Switch"));
+            return !sw.isEmpty() && "true".equals(sw.get(0).getAttribute("checked"));
+        }
         return switchNode().map(n -> "1".equals(n.text())).orElse(false);
     }
 
     /** Turns "Chương trình định kỳ" on/off (the switch reports enabled=false on iOS but responds to taps). */
     @Step("Chương trình định kỳ = {on}")
     public FundOrderScreen setPeriodic(boolean on) {
-        if (isPeriodic() != on) {
+        WaitUtils.condition(() -> switchNode().isPresent(), LOAD);
+        // the first tap is swallowed while the form is still loading (Android 18/12/2026): tap again once
+        for (int attempt = 0; attempt < 2 && isPeriodic() != on; attempt++) {
             tapNode(switchNode().orElseThrow(() -> new AssertionError("Không thấy công tắc " + PERIODIC)));
+            WaitUtils.condition(() -> isPeriodic() == on, Duration.ofSeconds(4));
+        }
+        if (isPeriodic() != on || nodeStartingWith(CYCLE).isPresent() != on) {
             if (!WaitUtils.condition(() -> isPeriodic() == on && nodeStartingWith(CYCLE).isPresent() == on, LOAD)) {
                 evidence(PERIODIC + " không đổi trạng thái");
                 throw new AssertionError(PERIODIC + " không chuyển sang " + (on ? "bật" : "tắt"));
@@ -180,7 +190,7 @@ public class FundOrderScreen extends FundScreen {
         UiNode label = waitNode(n -> firstLine(n).equals(REPEAT_ON) && lines(n).size() == 1, LOAD, "Lặp vào (hàng quý)");
         int mid = label.y() + label.height() / 2;
         return nodes().stream().filter(n -> lines(n).size() == 1 && n.x() > label.x() + label.width()
-                        && Math.abs(n.y() + n.height() / 2 - mid) <= 15)
+                        && Math.abs(n.y() + n.height() / 2 - mid) <= pt(15))
                 .sorted(Comparator.comparingInt(UiNode::x)).toList();
     }
 
@@ -214,7 +224,7 @@ public class FundOrderScreen extends FundScreen {
     /** Taps a dropdown, picks the option starting with {@code want} (one more tap when the first one was swallowed). */
     private void pickOption(UiNode dropdown, String want) {
         java.util.function.Predicate<UiNode> option = n -> firstLine(n).startsWith(want) && lines(n).size() == 1
-                && n.y() > dropdown.y() && n.x() >= dropdown.x() - 2 && n.height() >= 30 && n.height() <= 50
+                && n.y() > dropdown.y() && n.x() >= dropdown.x() - pt(2) && n.height() >= pt(30) && n.height() <= pt(50)
                 && !(n.x() == dropdown.x() && n.y() == dropdown.y());
         DeviceActions.hideKeyboard();
         tapNode(dropdown);
@@ -230,9 +240,9 @@ public class FundOrderScreen extends FundScreen {
         tapNode(dropdown);
         WaitUtils.pause(Duration.ofSeconds(1));
         List<UiNode> opts = nodes().stream()
-                .filter(n -> lines(n).size() == 1 && n.x() >= dropdown.x() - 2 && n.y() > dropdown.y() + 10
-                        && n.width() < 260 && n.height() >= 30 && n.height() <= 50
-                        && (dropdown.x() > 100 || n.x() > dropdown.x() + 100))
+                .filter(n -> lines(n).size() == 1 && n.x() >= dropdown.x() - pt(2) && n.y() > dropdown.y() + pt(10)
+                        && n.width() < pt(260) && n.height() >= pt(30) && n.height() <= pt(50)
+                        && (dropdown.x() > pt(100) || n.x() > dropdown.x() + pt(100)))
                 .sorted(Comparator.comparingInt(UiNode::y)).toList();
         List<String> labels = opts.stream().map(FundScreen::firstLine).toList();
         opts.stream().filter(n -> firstLine(n).equals(current)).findFirst().or(() -> opts.stream().findFirst())
@@ -253,6 +263,7 @@ public class FundOrderScreen extends FundScreen {
     }
 
     public FundOrderScreen selectPayment(Payment p) {
+        WaitUtils.condition(() -> !payment().isEmpty(), LOAD); // the value appears once the form has loaded
         if (!payment().equals(p.label) && !paymentSelectable()) {
             throw new AssertionError("Phương thức thanh toán bị khoá ở \"" + payment() + "\", không chọn được " + p.label);
         }
@@ -270,7 +281,7 @@ public class FundOrderScreen extends FundScreen {
 
     public Optional<String> tradeDate() {
         return nodeByFirstLine(TRADE_DATE).flatMap(k -> nodes().stream()
-                .filter(n -> n.x() > k.x() + k.width() && Math.abs(n.y() - k.y()) <= 6).findFirst())
+                .filter(n -> n.x() > k.x() + k.width() && Math.abs(n.y() - k.y()) <= pt(6)).findFirst())
                 .map(FundScreen::firstLine);
     }
 
@@ -318,7 +329,7 @@ public class FundOrderScreen extends FundScreen {
     /** Quantity: a number of CCQ, MIN (= SL tối thiểu) or ALL (= the "100%" button). Switches the input to "SL". */
     @Step("Số lượng = {quantity}")
     public FundOrderScreen enterQuantity(String quantity) {
-        nodeByFirstLine("SL").filter(n -> n.y() < 500).ifPresent(this::tapNode); // [Giá trị | SL] toggle
+        nodeByFirstLine("SL").filter(n -> n.y() < pt(500)).ifPresent(this::tapNode); // [Giá trị | SL] toggle
         if ("ALL".equalsIgnoreCase(quantity)) {
             tapNode(waitFirstLine("100%", LOAD));
         } else {
@@ -339,9 +350,9 @@ public class FundOrderScreen extends FundScreen {
     }
 
     private UiNode quantityField() {
-        return node(n -> n.className().endsWith("EditText") && n.y() < 600
+        return node(n -> n.className().endsWith("EditText") && n.y() < pt(600)
                         && (firstLine(n).isEmpty() || !firstLine(n).equals(REFERRAL_PLACEHOLDER))
-                        && n.x() > 150 && n.width() < 200)
+                        && n.x() > pt(150) && n.width() < pt(200))
                 .orElseThrow(() -> new AssertionError("Không thấy ô Nhập số lượng"));
     }
 
@@ -353,7 +364,7 @@ public class FundOrderScreen extends FundScreen {
     }
 
     private Optional<UiNode> referralField() {
-        return nodes().stream().filter(n -> n.className().endsWith("EditText") && n.y() > 600)
+        return nodes().stream().filter(n -> n.className().endsWith("EditText") && n.y() > pt(600))
                 .max(Comparator.comparingInt(UiNode::y));
     }
 
@@ -373,7 +384,7 @@ public class FundOrderScreen extends FundScreen {
     private UiNode fieldInRow(String label) {
         UiNode key = waitFirstLine(label, LOAD);
         int mid = key.y() + key.height() / 2;
-        return node(n -> n.className().endsWith("EditText") && Math.abs(n.y() + n.height() / 2 - mid) <= 15)
+        return node(n -> n.className().endsWith("EditText") && Math.abs(n.y() + n.height() / 2 - mid) <= pt(15))
                 .orElseThrow(() -> new AssertionError("Không thấy ô nhập của \"" + label + "\""));
     }
 
@@ -421,7 +432,7 @@ public class FundOrderScreen extends FundScreen {
     public FundConfirmDialog tapSubmit() {
         int h = DeviceActions.windowSize().getHeight();
         tapNode(waitNode(n -> firstLine(n).startsWith(SUBMIT) && lines(n).size() == 1 && n.y() < h * 0.88
-                && n.width() > 300, LOAD, "nút \"Đặt lệnh\""));
+                && n.width() > pt(300), LOAD, "nút \"Đặt lệnh\""));
         return new FundConfirmDialog().waitUntilLoaded();
     }
 }

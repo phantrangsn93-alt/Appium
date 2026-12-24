@@ -38,6 +38,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 @Feature("Menu - Tài sản / Hỗ trợ / Thông tin phần mềm / Chứng chỉ quỹ (chỉ xem)")
 public class MenuOtherItemsTest extends MenuSequenceBaseTest {
 
+    @Override
+    protected String accountProfile() {
+        return vn.bsc.automation.core.config.AppConfig.PROFILE_STOCK;
+    }
+
     private static final Duration LOAD = Duration.ofSeconds(10);
 
     private static JsonNode data() {

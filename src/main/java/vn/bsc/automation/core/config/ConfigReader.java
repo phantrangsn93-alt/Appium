@@ -61,6 +61,12 @@ public final class ConfigReader {
      * Set for the whole run: {@code -Daccount.profile=broker}, or by a test class via {@link #setProfile}.
      */
     private static volatile String profile = resolve("account.profile");
+    /** Profile given for the whole run (-Daccount.profile), restored for test classes that declare none. */
+    private static final String RUN_PROFILE = profile;
+
+    public static String runProfile() {
+        return RUN_PROFILE;
+    }
 
     public static void setProfile(String name) {
         profile = isBlank(name) ? null : name.trim();
@@ -80,6 +86,11 @@ public final class ConfigReader {
         }
         String v = resolve(key);
         return v == null ? defaultValue : v;
+    }
+
+    /** Exact key, without the profile overlay (null when blank). */
+    public static String getOwn(String key) {
+        return resolve(key);
     }
 
     /** -D property > env / .env > properties; null when blank everywhere. */

@@ -52,12 +52,23 @@ public class AlertDialog extends BaseScreen {
 
     /** Message text (title "Thông báo" excluded). */
     public String getMessage() {
-        List<WebElement> nodes = findAll(textNodes);
-        return nodes.stream()
-                .map(this::getDesc)
-                .filter(t -> !TITLE.equals(t) && !BARRIER.equals(t))
-                .collect(Collectors.joining("\n"))
-                .trim();
+        // the dialog may re-render while it is read (18/12/2026: StaleElementReference right after a sub-account
+        // switch): read it again from a fresh lookup
+        for (int attempt = 1; ; attempt++) {
+            try {
+                List<WebElement> nodes = findAll(textNodes);
+                return nodes.stream()
+                        .map(this::getDesc)
+                        .filter(t -> !TITLE.equals(t) && !BARRIER.equals(t))
+                        .collect(Collectors.joining("\n"))
+                        .trim();
+            } catch (org.openqa.selenium.StaleElementReferenceException e) {
+                if (attempt >= 3) {
+                    return "";
+                }
+                WaitUtils.pause(java.time.Duration.ofMillis(300));
+            }
+        }
     }
 
     /**

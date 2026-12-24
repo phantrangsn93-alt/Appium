@@ -31,6 +31,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 @Feature("Quản lý tài khoản – Sao kê")
 public class StatementTest extends MenuSequenceBaseTest {
 
+    @Override
+    protected String accountProfile() {
+        return vn.bsc.automation.core.config.AppConfig.PROFILE_STOCK;
+    }
+
     @DataProvider(name = "statements")
     public Object[][] statements() {
         return new Object[][]{{"TC_SKT", MenuItem.SAO_KE_TIEN}, {"TC_SKCK", MenuItem.SAO_KE_CHUNG_KHOAN}};

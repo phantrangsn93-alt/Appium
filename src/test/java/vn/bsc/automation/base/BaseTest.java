@@ -45,9 +45,21 @@ public abstract class BaseTest {
         return ConfigReader.getBool("session.shared", true);
     }
 
+    /**
+     * Account of this test class: {@code fund} (CCQ), {@code stock} (cơ sở), {@code derivative} (phái sinh),
+     * {@code broker}; null = the run's default (BSC_* or -Daccount.profile). Credentials per profile: .env
+     * FUND_* / STOCK_* / DERIVATIVE_* / BROKER_* (see AppConfig). The login step switches account when needed.
+     */
+    protected String accountProfile() {
+        return null;
+    }
+
     @BeforeClass(alwaysRun = true)
     @Parameters({"udid", "systemPort"})
     public void startSession(@Optional String udid, @Optional String systemPort) {
+        String profile = accountProfile();
+        ConfigReader.setProfile(profile != null ? profile : ConfigReader.runProfile());
+        LOG.info("{}: tài khoản profile = {}", getClass().getSimpleName(), ConfigReader.profile());
         boolean reusable = sharedSession() && DriverManager.hasDriver()
                 && (udid == null || udid.equals(DriverManager.currentUdid()))
                 && DriverManager.isAlive();

@@ -1,0 +1,108 @@
+{
+  "_comment": "Đợt 18/12/2026: testcase bổ sung theo 'Testcase mặc định APP.xlsx' + CCQ, Android UAT, không gửi lệnh.",
+  "project": "BSC Mobile Trading – Kiểm thử tự động (Appium)",
+  "documentId": "BSC-MT-TSR-BOSUNG",
+  "documentVersion": "2.0",
+  "preparedBy": "BA Team",
+  "organization": "BSC – BIDV Securities",
+  "testLevel": "Kiểm thử hệ thống (System test) – giao diện ứng dụng di động",
+  "testType": "Kiểm thử chức năng bổ sung (chỉ xem / kiểm tra thông báo lỗi) - không gửi lệnh, không giao dịch tiền",
+  "objectives": [
+    "Thực thi các testcase bổ sung theo file 'Testcase mặc định APP.xlsx' (đối chiếu 148 case) và nhóm Chứng chỉ quỹ trên bản UAT mới.",
+    "Ghi nhận lỗi ứng dụng (UAT) và lỗi tự động hoá cần sửa trước đợt chạy tiếp."
+  ],
+  "inScope": [
+    "Tài khoản cơ sở (STOCK_*): Menu đủ 11 nhóm; Tìm kiếm ngoại lệ (No.22); NAV Tổng quan (No.31); Làm mới / chạy nền (No.28); Danh mục yêu thích (No.25); Form đặt lệnh: chưa nhập mã (No.55), nút % (No.50), đổi tiểu khoản + (i) (No.58), gợi ý lệnh điều kiện (No.68), giá kích hoạt sai (No.80), Nộp tiền + copy + QR (No.61, No.97); Xác nhận lệnh online (No.110); Tra cứu ký quỹ (No.112); Thiết bị đã xác minh (No.124); Thông tin cá nhân - validate (No.119); Ẩn/hiện mật khẩu (No.9); Back sau đăng xuất (No.18).",
+    "Tài khoản CCQ (FUND_*): Trang chủ, Tìm/lọc quỹ, Sổ lệnh, Tiện ích, Tài sản, form Chương trình định kỳ (4 chu kỳ), form Bán / Chuyển đổi (No.139-144)."
+  ],
+  "outOfScope": [
+    "Gửi lệnh / giao dịch tiền thật (đặt lệnh cơ sở, CCQ mua/bán/định kỳ) - đợt này chỉ kiểm tra form.",
+    "Môi giới (MG00-MG02): chưa có tài khoản BROKER_* trong .env.",
+    "Case tạm hoãn theo yêu cầu 17/12: đổi/quên mật khẩu, khoá tài khoản, 2 thiết bị, hết phiên, Smart OTP, đổi phương thức xác thực."
+  ],
+  "approach": [
+    "Suite suites/case-bo-sung.xml; tài khoản theo nhóm chức năng (.env STOCK_* / FUND_*), framework tự đổi tài khoản.",
+    "Không retry; mọi bước có thể gửi lệnh đều dừng trước màn xác nhận (nếu màn xác nhận mở ngoài dự kiến: đóng và báo lỗi).",
+    "Chống khoá tài khoản: sai mật khẩu 1 lần -> không thử lại tài khoản đó trong lần chạy."
+  ],
+  "exitCriteria": {
+    "minExecutedPercent": 95,
+    "minPassPercent": 95,
+    "maxOpenCriticalDefects": 0,
+    "note": "Lỗi hệ thống luôn tính Không đạt."
+  },
+  "findings": [
+    {
+      "id": "A-01",
+      "severity": "Trung bình",
+      "title": "No.31 Tổng quan: Tài sản ròng (NAV) hiển thị '------------', bottom sheet NAV theo tiểu khoản trống (tài khoản cơ sở và CCQ)",
+      "status": "Mở - chờ BA xác nhận",
+      "note": "Kịch bản yêu cầu NAV hiển thị ngay, không để trống."
+    },
+    {
+      "id": "A-02",
+      "severity": "Thấp",
+      "title": "No.112 Tra cứu danh mục ký quỹ: để trống ô mã không hiển thị danh mục",
+      "status": "Mở - chờ BA xác nhận",
+      "note": "Mã ngoài rổ: 'Mã chứng khoán không hợp lệ' (đúng)."
+    },
+    {
+      "id": "A-03",
+      "severity": "Cao (môi trường)",
+      "title": "CCQ UAT: 'Failed to get balance information' cho tiểu khoản Thường 0001019937 (tài khoản CCQ 002C111772) - form Mua mất phần Số tiền / Sức mua",
+      "status": "Mở - chờ đội UAT",
+      "note": "Chặn No.141 (mua CCQ) và No.142 (đăng ký / huỷ định kỳ). Không có lệnh nào được gửi."
+    },
+    {
+      "id": "A-04",
+      "severity": "Thông tin",
+      "title": "CCQ UAT: Sổ lệnh có 23 lệnh mua VCBFMGF 100,000 'Đang xử lý' (18/12) không do bộ test tạo",
+      "status": "Cần kiểm tra",
+      "note": "Framework chỉ huỷ lệnh do chính nó tạo - không đụng các lệnh này."
+    },
+    {
+      "id": "A-05",
+      "severity": "Thấp",
+      "title": "No.25 Danh mục yêu thích: tài khoản CCQ ngày 17/12 tạo được danh mục trùng tên; tài khoản cơ sở ngày 18/12 bị chặn đúng",
+      "status": "Cần kiểm tra lại",
+      "note": "BA kiểm tra quy tắc trùng tên."
+    },
+    {
+      "id": "T-01",
+      "severity": "Framework",
+      "title": "Form đặt lệnh: form ở tiểu khoản Phái sinh nên không tìm được mã AAA; giá để trống",
+      "status": "Đã sửa",
+      "note": "Chọn tiểu khoản cơ sở + điền giá tham chiếu: No.50/58/68/80 đạt."
+    },
+    {
+      "id": "T-02",
+      "severity": "Framework",
+      "title": "CCQ trên Android: ngưỡng toạ độ theo điểm iOS, công tắc định kỳ, danh sách dài, mã quỹ production",
+      "status": "Đã sửa",
+      "note": "Quy đổi toạ độ theo màn hình; quỹ theo môi trường (UAT VCBFMGF); Trang chủ / Tìm-lọc / Sổ lệnh / Tiện ích / Tài sản / Bán / Chuyển đổi đạt."
+    },
+    {
+      "id": "T-03",
+      "severity": "Framework",
+      "title": "LoginTest.restoreSession (bước dọn cuối lớp) không thấy màn đăng nhập sau test Back sau đăng xuất",
+      "status": "Mở",
+      "note": "Không ảnh hưởng kết quả các testcase."
+    }
+  ],
+  "risks": [
+    "No.141 / No.142 (mua CCQ, đăng ký/huỷ định kỳ) chưa kiểm tra được cho tới khi UAT trả được số dư (A-03).",
+    "Ngày hệ thống UAT (23/10/2026) khác ngày thực: các bộ lọc ngày mặc định theo ngày UAT."
+  ],
+  "recommendations": [
+    "Đội UAT sửa A-03 rồi chạy lại: mvn test -Dsuite=case-bo-sung.xml -Dplatform.name=Android -Denv=uat -Dfund.order.submit.enabled=true",
+    "Sau A-03: khảo sát + tự động hoá huỷ Chương trình định kỳ (No.142).",
+    "BA xác nhận A-01, A-02, A-04, A-05; bổ sung tài khoản Môi giới (BROKER_*)."
+  ],
+  "approvers": [
+    "Trưởng nhóm kiểm thử",
+    "Trưởng nhóm BA",
+    "Đại diện Dev / Sản phẩm"
+  ],
+  "appVersion": "UAT.1-BSC.2026.12.0.7.HF_UpdateSDKCA_non_inspector (Android)",
+  "device": "Xiaomi Mi MIX 2S (Android 10, udid dabfffa4)"
+}

@@ -18,6 +18,11 @@ import org.slf4j.LoggerFactory;
  */
 public class OrderCleanupTest extends LoggedInBaseTest {
 
+    @Override
+    protected String accountProfile() {
+        return vn.bsc.automation.core.config.AppConfig.PROFILE_STOCK;
+    }
+
     @Test(groups = "tools")
     @Description("Huỷ lệnh điều kiện do test tạo thừa (theo Giờ đặt)")
     public void cancelLeftoverConditionalOrders() {

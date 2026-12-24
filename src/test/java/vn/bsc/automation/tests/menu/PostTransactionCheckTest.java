@@ -42,6 +42,11 @@ import vn.bsc.automation.data.OrderCase;
 @Feature("Giao dịch - đối chiếu sau giao dịch")
 public class PostTransactionCheckTest extends LoggedInBaseTest {
 
+    @Override
+    protected String accountProfile() {
+        return vn.bsc.automation.core.config.AppConfig.PROFILE_STOCK;
+    }
+
     @Test(groups = {"real-transaction"}, priority = 1)
     @Severity(SeverityLevel.CRITICAL)
     @Description("TC_POST_01 - Sổ lệnh không còn lệnh nào do test tạo đang chờ khớp / chờ kích hoạt")
